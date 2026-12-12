@@ -19,8 +19,8 @@ const top = realpathSync(mkdtempSync(join(tmpdir(), 'compass-')))
 const there = join(top, 'Über uns')
 mkdirSync(there)
 
-// `script` gives the shell a terminal, as Orca does.
-const terminal = spawn('/usr/bin/script', ['-q', '/dev/null', '/bin/zsh', '-f'], { cwd: top, stdio: ['pipe', 'ignore', 'inherit'] })
+// Python gives the shell a terminal, as Orca does.
+const terminal = spawn('python3', ['-c', "import pty; pty.spawn(['/bin/zsh', '-f'])"], { cwd: top, stdio: ['pipe', 'ignore', 'inherit'] })
 try {
   await sleep(1500)
   const orca = { log: console.log, host: { call: async () => ({ agents: [] }) } }

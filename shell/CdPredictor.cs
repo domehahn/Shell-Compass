@@ -100,7 +100,9 @@ namespace ShellCompass
             var names = new List<string>();
             try
             {
-                var options = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.Hidden | FileAttributes.System };
+                // Outside Windows, hidden only means a leading dot, and those are sorted out later.
+                var skip = OperatingSystem.IsWindows() ? FileAttributes.Hidden | FileAttributes.System : 0;
+                var options = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = skip };
                 names.AddRange(new DirectoryInfo(place).EnumerateDirectories("*", options).Take(MostScanned).Select(d => d.Name).Where(n => !n.Any(char.IsControl)));
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException) { }
