@@ -1,0 +1,33 @@
+// The part of the plugin that runs outside the panel, with the rights of the person using Orca.
+import type { OrcaWorkerApi } from 'orca/worker'
+import './protocol'
+import { browse, locate } from './browse'
+import { createFollower } from './follow'
+import { copyText, reveal } from './system'
+
+const fileManager = process.platform === 'darwin' ? 'Finder' : 'Explorer'
+
+export default function start(orca: OrcaWorkerApi): void {
+  const { panels, host } = orca
+  const follower = createFollower(orca, (place) => panels.post('moved', place))
+
+  async function openFile(path: string): Promise<string | null> {
+    const [screen, all] = await Promise.all([host.call('workspace.readContext'), host.call('workspace.list')])
+    const spot = locate(path, all.workspaces, screen?.workspaceId)
+    if (!spot) {
+      // Only shown, never started: it may be a program, and Orca may have administrator rights.
+      return (await reveal(path)) ? null : `${fileManager} did not start`
+    }
+    follower.holdTab()
+    return host.call('editor.open', spot).then(
+      () => null,
+      (reason: Error) => reason.message
+    )
+  }
+
+  panels.handle('browse', ({ path, dotfiles }) => browse(path, dotfiles))
+  panels.handle('where', async () => ({ place: await follower.current(), fileManager }))
+  panels.handle('open', async ({ path }) => ({ failed: await openFile(path) }))
+  panels.handle('show', async ({ path }) => ({ done: await reveal(path) }))
+  panels.handle('copy', async ({ text }) => ({ done: await copyText(text) }))
+}

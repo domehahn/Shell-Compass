@@ -1,0 +1,134 @@
+# Shell Compass für Orca (Windows und macOS)
+
+[English](README.md)
+
+Ein Datei-Explorer für die rechte Sidebar von [Orca](https://www.onorca.dev), der dem aktiven Terminal folgt.
+
+- `cd` im Terminal: Der Baum wechselt in den neuen Ordner.
+- Anderer Terminal-Tab oder andere Pane: Der Baum zeigt deren Ordner.
+- Claude Code im Terminal: Der Baum folgt dem Ordner der Sitzung.
+- Dazwischen kannst du frei blättern. Der Baum springt erst, wenn sich Tab oder Ordner ändern.
+
+Ein Klick klappt einen Ordner auf, ein Doppelklick geht hinein oder öffnet die Datei in Orca. In die Adresszeile kannst
+du einen Pfad einfügen und mit Enter hinspringen.
+
+Orcas eingebauter Explorer bleibt unverändert; dies ist ein eigenes Panel daneben.
+
+**Stand der Tests:** Windows ist mit echten Orca-Terminals getestet. Unter macOS prüfen automatische Tests die Teile, die
+das System benutzen; das ganze Plugin lief dort noch nicht in Orca.
+
+## Installieren
+
+Voraussetzung: Orca 1.4.308 oder neuer, Plugins eingeschaltet (Settings → Plugins).
+
+```sh
+orca plugin install domehahn/Shell-Compass
+```
+
+Orca listet die verlangten Rechte auf und nennt den Befehl zur Freigabe. Danach steht **Shell Compass** in der rechten
+Sidebar. Aus einem lokalen Ordner geht es mit `orca plugin dev load <Pfad>`.
+
+## Ordnervorschläge bei `cd` einschalten
+
+Ein Plugin kann nicht ins Terminal zeichnen, deshalb zeigt die Shell diese Liste selbst. Klone das Repository und
+ergänze eine Zeile in deinem Shell-Profil. Die Vorschläge gelten dann in jedem Terminal, nicht nur in Orca.
+
+**PowerShell ab 7.2**: `notepad $PROFILE.CurrentUserAllHosts` ausführen und ergänzen:
+
+```powershell
+. 'C:\Pfad\zu\Shell-Compass\shell\shell-compass.ps1'
+```
+
+**zsh**: in `~/.zshrc` ergänzen:
+
+```sh
+source ~/Pfad/zu/Shell-Compass/shell/shell-compass.zsh
+```
+
+Tippe `cd` und ein Leerzeichen. <kbd>↓</kbd> und <kbd>↑</kbd> wählen, <kbd>Enter</kbd> wechselt. Für die nächste Ebene
+tippst du nach der Auswahl `\` (PowerShell) oder `/` (zsh). Solange du nichts auswählst, bleibt deine Eingabe unverändert.
+
+- In PowerShell ersetzt die Liste die grauen Vorschläge aus dem Verlauf. Mit `-WithHistory` am Ende der Zeile siehst du
+  beides, dann aber bei jedem Befehl.
+- Der erste Start kompiliert die Vorschläge und dauert einige Sekunden. Das Ergebnis liegt in
+  `%LOCALAPPDATA%\shell-compass`.
+- Windows PowerShell 5.1 kann beim Tippen keine Liste zeigen. Dort öffnet <kbd>Tab</kbd> ein Menü.
+
+## Funktionsweise
+
+| Frage | Windows | macOS |
+| --- | --- | --- |
+| Welcher Tab ist aktiv? | `orca terminal list --include-visual-layouts` | ebenso |
+| Welcher Ordner? | neuester Prompt in der Terminalausgabe | Arbeitsverzeichnis der Shell (`ps`, `lsof`) |
+| Welcher Prozess? | – | `orca diagnostics memory`, einmal je Terminal |
+| Claude Code | Transkript unter `~/.claude` | ebenso |
+
+PowerShell ändert bei `cd` nicht das Arbeitsverzeichnis seines Prozesses. Deshalb wird unter Windows der Prompt gelesen.
+Das Panel braucht keine Änderung an Shell-Profilen; nur die Ordnervorschläge brauchen eine Zeile.
+
+Der Ordner wird alle 0,5 s geprüft, der aktive Tab etwa alle 1,5 s. Die Tab-Abfrage kostet jeweils rund 0,5 s
+Rechenzeit auf einem Kern (unter Windows gemessen). Sie läuft nur, wenn der Workspace mehrere Terminals hat, und alles
+pausiert, wenn das Panel nicht sichtbar ist.
+
+## Sicherheit
+
+Das Plugin läuft als `trusted-worker`, also mit allen Rechten deines Benutzerkontos. Läuft Orca als Administrator,
+gilt das auch für das Plugin.
+
+- Es baut selbst keine Netzwerkverbindungen auf, hat keine npm-Abhängigkeiten und lädt keinen fremden Code nach.
+- Es startet nur Orcas CLI und Systemprogramme über den vollen Pfad: unter Windows `explorer.exe` und
+  `powershell.exe` (zum Kopieren), unter macOS `ps`, `lsof`, `pbcopy` und `open -R`.
+- Unter macOS kompiliert es nichts, braucht keine Bedienungshilfen und liest keine Umgebungsvariablen anderer Prozesse.
+- Dateien außerhalb eines Workspace zeigt es im Explorer oder Finder, statt sie zu öffnen. Ein Doppelklick startet also
+  nie eine `.exe`, `.ps1` oder `.command`.
+- Unter Windows übernimmt es aus der Terminalausgabe nur Laufwerkspfade. Ein eingeschleuster Prompt wie
+  `PS \\server\freigabe>` löst keine Verbindung (und keine Windows-Anmeldung) zu diesem Server aus.
+- Es liest Terminalausgaben (Windows) und Claude-Transkripte, speichert oder versendet davon aber nichts. Gespeichert
+  werden der zuletzt gezeigte Ordner und die Anzeige-Einstellung.
+
+## Grenzen
+
+- **Windows:** Der Prompt muss wie im Standard mit dem Pfad beginnen (`PS C:\dev>` oder `C:\dev>`). Mit Oh My Posh,
+  Starship oder eigener `prompt`-Funktion folgt der Baum nicht. Git Bash, WSL und Netzwerkpfade werden nicht verfolgt.
+- **macOS:** zsh, bash, fish und andere Shells gehen mit jedem Prompt. PowerShell auf dem Mac folgt `cd` nicht. Eine
+  zweite Shell, die du in der ersten startest, wird nicht verfolgt.
+- SSH-Terminals werden nicht verfolgt.
+- Unter Windows springt der Baum bei `cd x; langer-befehl` erst, wenn der nächste Prompt erscheint.
+- Ist ein Editor- oder Browser-Tab vorn, meldet Orca das erste Terminal der Gruppe als aktiv. Für Dateien, die du aus
+  diesem Panel öffnest, ist das abgefangen. Bei anders geöffneten Tabs kann der Baum zum ersten Terminal springen.
+- Bei geteilter Ansicht folgt der Baum dem Terminal, dessen Ordner sich zuletzt geändert hat.
+- „Versteckte Dateien“ meint Namen mit Punkt am Anfang, nicht das Windows-Attribut.
+- Pro Ordner werden höchstens 500 Einträge gezeigt.
+
+## Entwickeln
+
+```sh
+orca plugin validate .
+orca plugin test .
+pwsh -NoProfile -File tests/cd-predictor.ps1
+python3 tests/cd_zsh.py    # braucht zsh
+node tests/macos.mjs       # nur macOS
+```
+
+| Datei | Aufgabe |
+| --- | --- |
+| `src/follow.ts` | entscheidet, welchem Terminal gefolgt wird |
+| `src/folders.ts` | Ordner unter Windows |
+| `src/claude.ts` | Ordner einer Claude-Sitzung |
+| `src/mac.ts` | Ordner unter macOS |
+| `src/layout.ts`, `src/cli.ts` | aktiver Tab, Aufruf der Orca-CLI |
+| `shell/` | Ordnervorschläge für PowerShell und zsh |
+| `tests/` | Tests gegen echte Shells |
+| `src/system.ts` | Zwischenablage, Explorer und Finder |
+| `src/browse.ts` | Ordner lesen, Pfadregeln des Systems |
+| `src/worker.ts`, `src/panel.tsx`, `src/protocol.ts` | Worker, Panel und die Nachrichten dazwischen |
+
+## Lizenz und Herkunft
+
+MIT, siehe [LICENSE](LICENSE).
+
+Die Idee stammt vom Plugin [Folder Tree](https://github.com/BohdanChuprynka/orca-folder-tree) von Bohdan Chuprynka.
+Frühere Fassungen enthielten Code daraus; inzwischen ist er neu geschrieben, in Kenntnis des Originals. Dessen
+Lizenztext liegt deshalb in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) bei und muss dort bleiben.
+
+Shell Compass ist ein unabhängiges Projekt und weder mit Orca noch mit Folder Tree verbunden.
