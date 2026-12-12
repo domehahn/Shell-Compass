@@ -33,10 +33,11 @@ Sidebar. Aus einem lokalen Ordner geht es mit `orca plugin dev load <Pfad>`.
 Ein Plugin kann nicht ins Terminal zeichnen, deshalb zeigt die Shell diese Liste selbst. Klone das Repository und
 ergänze eine Zeile in deinem Shell-Profil. Die Vorschläge gelten dann in jedem Terminal, nicht nur in Orca.
 
-**PowerShell ab 7.2**: `notepad $PROFILE.CurrentUserAllHosts` ausführen und ergänzen:
+**PowerShell ab 7.2**: einmal mit deinem Pfad ausführen, dann ein neues Terminal öffnen:
 
 ```powershell
-. 'C:\Pfad\zu\Shell-Compass\shell\shell-compass.ps1'
+$null = New-Item -ItemType Directory -Force (Split-Path $PROFILE.CurrentUserAllHosts)
+Add-Content $PROFILE.CurrentUserAllHosts "`n. 'C:\Pfad\zu\Shell-Compass\shell\shell-compass.ps1'"
 ```
 
 **zsh**: in `~/.zshrc` ergänzen:

@@ -44,10 +44,11 @@ right sidebar.
 A plugin cannot draw inside a terminal, so the shell shows this list itself. Clone this repository and add one line to
 your shell profile. It then works in every terminal, not only in Orca.
 
-**PowerShell 7.2 or newer**: run `notepad $PROFILE.CurrentUserAllHosts` and add:
+**PowerShell 7.2 or newer**: run this once with your own path, then open a new terminal:
 
 ```powershell
-. 'C:\path\to\Shell-Compass\shell\shell-compass.ps1'
+$null = New-Item -ItemType Directory -Force (Split-Path $PROFILE.CurrentUserAllHosts)
+Add-Content $PROFILE.CurrentUserAllHosts "`n. 'C:\path\to\Shell-Compass\shell\shell-compass.ps1'"
 ```
 
 **zsh**: add to `~/.zshrc`:
@@ -61,7 +62,7 @@ Type `cd` and a space. <kbd>↓</kbd> and <kbd>↑</kbd> choose, <kbd>Enter</kbd
 
 Good to know:
 
-- In PowerShell the list replaces the grey suggestions from your history. Add `-WithHistory` to the line to see both,
+- In PowerShell the list replaces the grey suggestions from your history. Add `-WithHistory` to the line in your profile to see both,
   for every command.
 - The first start in PowerShell compiles the suggestions, which takes a few seconds. The result is kept in
   `%LOCALAPPDATA%\shell-compass`.
