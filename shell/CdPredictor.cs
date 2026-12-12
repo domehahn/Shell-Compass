@@ -73,6 +73,8 @@ namespace ShellCompass
 
         static string Resolve(string parent, string folder)
         {
+            // PowerShell accepts both slashes everywhere; only Windows itself does.
+            if (!OperatingSystem.IsWindows()) parent = parent.Replace('\\', '/');
             // Network paths could stall typing and would contact the server named in them.
             if (parent.Length > 1 && (parent[0] == '\\' || parent[0] == '/') && (parent[1] == '\\' || parent[1] == '/')) return null;
             if (parent.StartsWith("~")) return parent.Length > 1 && (parent[1] == '\\' || parent[1] == '/') ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + parent.Substring(1) : null;

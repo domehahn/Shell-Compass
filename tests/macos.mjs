@@ -10,7 +10,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 // The sources import each other without `.ts`, as Orca loads them.
 registerHooks({
-  resolve: (name, context, next) => next(/^\.{1,2}\/.*\/?[\w-]+$/.test(name) ? `${name}.ts` : name, context)
+  resolve: (name, context, next) => next(/^\.{1,2}\/[\w/-]+$/.test(name) ? `${name}.ts` : name, context)
 })
 const { createProcessFolders, system } = await import('../src/mac.ts')
 const { copyText } = await import('../src/system.ts')
