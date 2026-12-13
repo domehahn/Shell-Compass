@@ -7,6 +7,10 @@ Ein Datei-Explorer für die rechte Sidebar von [Orca](https://www.onorca.dev), d
 - `cd` im Terminal: Der Baum wechselt in den neuen Ordner.
 - Anderer Terminal-Tab oder andere Pane: Der Baum zeigt deren Ordner.
 - Claude Code im Terminal: Der Baum folgt dem Ordner der Sitzung.
+- Git: Geänderte, neue und konfliktbehaftete Dateien sind farbig, ebenso die Ordner darum. <kbd>b</kbd> zeigt die
+  Branches eines Repositorys und wechselt sie.
+- Neuer Tab: <kbd>n</kbd> öffnet den gewählten Ordner in einem neuen Terminal-Tab.
+- Ordnerliste für `cd`: Beim Tippen wählst du Ordner mit den Pfeiltasten, Ebene für Ebene. Optional, siehe unten.
 - Dazwischen kannst du frei blättern. Der Baum springt erst, wenn sich Tab oder Ordner ändern.
 
 Ein Klick klappt einen Ordner auf, ein Doppelklick geht hinein oder öffnet die Datei in Orca. In die Adresszeile kannst
@@ -27,6 +31,18 @@ orca plugin install domehahn/Shell-Compass
 
 Orca listet die verlangten Rechte auf und nennt den Befehl zur Freigabe. Danach steht **Shell Compass** in der rechten
 Sidebar. Aus einem lokalen Ordner geht es mit `orca plugin dev load <Pfad>`.
+
+## Aktualisieren
+
+```sh
+orca plugin update domehahn.shell-compass
+```
+
+Braucht eine neue Version mehr Rechte, nennt Orca erst einen Befehl zur Freigabe. Bis du ihn ausführst, läuft die alte
+Version weiter. Hast du das Plugin mit `orca plugin dev load` aus einem lokalen Ordner geladen, hält das Panel
+stattdessen an und folgt deinem Terminal erst wieder nach der Freigabe.
+
+Die Ordnervorschläge für `cd` aktualisierst du getrennt: `git pull` in deinem Klon, dann ein neues Terminal öffnen.
 
 ## Das Panel bedienen
 

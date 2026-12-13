@@ -28,6 +28,7 @@ PS C:\> cd dev
 - **Follows Claude Code:** in a terminal that runs Claude Code, the panel shows the session's folder.
 - **Shows Git changes:** changed, new and conflicting files are coloured, and so are the folders around them.
 - **Switches branches:** <kbd>b</kbd> on a repository lists its branches.
+- **Opens new tabs:** <kbd>n</kbd> opens the chosen folder in a new terminal tab.
 - **Stays out of the way:** browse freely; the panel moves only when the terminal or its folder changes.
 - **Walks the folder tree for `cd`:** pick folders with the arrow keys, level by level. Optional, see below.
 
@@ -41,6 +42,18 @@ orca plugin install domehahn/Shell-Compass
 
 Orca lists the access the plugin asks for and prints the command that approves it. Then open **Shell Compass** in the
 right sidebar.
+
+## Update
+
+```sh
+orca plugin update domehahn.shell-compass
+```
+
+When a new version needs more access, Orca first prints a command to approve it. Until you run that, the old version
+keeps running. If you load the plugin from a local folder with `orca plugin dev load`, the panel stops instead and no
+longer follows your terminal until you approve.
+
+The folder suggestions for `cd` are updated separately: run `git pull` in your clone, then open a new terminal.
 
 ## Use the panel
 
