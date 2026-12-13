@@ -165,6 +165,8 @@ node tests/macos.mjs       # nur macOS
 | `src/tree.ts`, `src/panel.ts` | Logik und Darstellung des Panels |
 | `src/worker.ts`, `src/protocol.ts` | Worker und die Nachrichten zum Panel |
 
+Beiträge sind willkommen, siehe [CONTRIBUTING.md](CONTRIBUTING.md) (englisch).
+
 ## Lizenz und Herkunft
 
 MIT, siehe [LICENSE](LICENSE).

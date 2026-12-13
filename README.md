@@ -154,6 +154,8 @@ python3 tests/cd_zsh.py                 # needs zsh
 node tests/macos.mjs                    # macOS only
 ```
 
+Contributions are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License and credits
 
 [MIT](LICENSE). The idea comes from [Folder Tree](https://github.com/BohdanChuprynka/orca-folder-tree) by Bohdan
