@@ -1,7 +1,7 @@
 # Shows the folders you can go to as a list while you type `cd `. Load it from your PowerShell profile:
 #   . 'C:\path\to\Shell-Compass\shell\shell-compass.ps1'
 # Down and Up choose, then Right goes into the chosen folder and Left out of it. Enter goes there,
-# Escape drops the choice. With a Git repository chosen, b lists its branches. F2 switches between list and inline view.
+# Escape drops the choice. With a Git repository chosen, b lists its branches and goes back again. F2 switches between list and inline view.
 # -WithHistory also lists earlier commands, for every command you type.
 param([switch]$WithHistory)
 
@@ -73,7 +73,10 @@ if (-not (Get-Module PSReadLine) -or [Console]::IsInputRedirected -or [Console]:
                         $next = [ShellCompass.CdPredictor]::ToggleBranches($line, $cursor, $git.Source)
                     }
                     if ($null -eq $next) { [Microsoft.PowerShell.PSConsoleReadLine]::SelfInsert($pressed, $count) }
-                    else { [Microsoft.PowerShell.PSConsoleReadLine]::Replace(0, $line.Length, $next) }
+                    else {
+                        [Microsoft.PowerShell.PSConsoleReadLine]::Replace(0, $line.Length, $next)
+                        for ($i = [ShellCompass.CdPredictor]::Mark; $i -gt 0; $i--) { [Microsoft.PowerShell.PSConsoleReadLine]::NextSuggestion() }
+                    }
                 }
             }
             $commands = $ExecutionContext.SessionState.InvokeCommand

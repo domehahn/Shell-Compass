@@ -67,21 +67,27 @@ namespace ShellCompass
         /// <summary>After a step into a quoted path, the cursor stands before the closing quote.</summary>
         static bool AtEnd(string line, int cursor) => cursor == line.Length || (cursor == line.Length - 1 && line.EndsWith("'"));
 
-        /// <summary>`Line` is the cd command, `Asked` the line that stands for its branch list.</summary>
-        sealed class Branches { public string Line, Asked; public List<string> Lines; }
+        /// <summary>`Line` is the cd command, `Asked` the line that stands for its branch list, and `Typed` the one whose folder list it was chosen from.</summary>
+        sealed class Branches { public string Line, Asked, Typed; public List<string> Lines; }
         static volatile Branches branches;
+
+        /// <summary>Where the repository stands in the folder list ToggleBranches() went back to, from 1; otherwise 0.</summary>
+        public static int Mark { get; private set; }
 
         /// <summary>
         /// The line after `b`: with a Git repository chosen, one that lists its branches; from there, the
-        /// cd command again. Null when `b` is just a letter. `git` is the full path of Git, or null.
+        /// folder list again, with the repository to be marked in it. Null when `b` is just a letter. `git` is the full path of Git, or null.
         /// </summary>
         public static string ToggleBranches(string line, int cursor, string git)
         {
+            Mark = 0;
             var open = branches;
             if (open != null && cursor == line.Length && (line == open.Asked || open.Lines.Contains(line)))
             {
                 branches = null;
-                return walked = open.Line;
+                Mark = Find(Target(open.Line, false), open.Typed);
+                walked = open.Line;
+                return Mark > 0 ? open.Typed : open.Line;
             }
             var m = Command.Match(line);
             if (!m.Success || !AtEnd(line, cursor)) return null;
@@ -98,8 +104,10 @@ namespace ShellCompass
             var lines = names == null ? new List<string> { line + "  # Git cannot list the branches" }
                 : names.Count == 0 ? new List<string> { line + "  # no other branches" }
                 : names.Select(n => line + " && git switch " + n).ToList();
+            // Typed in full or reached with Left: go back to the list of the folder around it.
+            var typed = Chosen(line) ? shown.Line : m.Groups[1].Value + Around(path);
             // The space makes PowerShell ask again, and Enter still only goes to the folder.
-            branches = new Branches { Line = line, Asked = line + " ", Lines = lines };
+            branches = new Branches { Line = line, Asked = line + " ", Typed = typed, Lines = lines };
             return branches.Asked;
         }
 
@@ -186,7 +194,15 @@ namespace ShellCompass
         {
             string from = Target(before, true), to = Target(after, true);
             if (from == null || to == null) return 0;
-            return Suggest(after, Folder).FindIndex(s => string.Equals(Target(s, false), from, StringComparison.OrdinalIgnoreCase)) + 1;
+            return Find(from, after);
+        }
+
+        static int Find(string place, string list) => Suggest(list, Folder).FindIndex(s => string.Equals(Target(s, false), place, StringComparison.OrdinalIgnoreCase)) + 1;
+
+        static string Around(string path)
+        {
+            var cut = path.LastIndexOfAny(Slashes) + 1;
+            return cut == 0 ? "" : Quote(path.Substring(0, cut));
         }
 
         static string Target(string line, bool level)

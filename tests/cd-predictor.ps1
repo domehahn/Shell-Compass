@@ -42,7 +42,8 @@ $r="$t/my app"; foreach($a in @('init','-q','-b','main'),@('-c','user.name=t','-
 eq 'b types in a plain folder' ([string](b 'cd src')) ''
 eq 'b narrows after a slash' ([string](b "cd 'my app/'")) ''
 eq 'b lists branches' (b "cd 'my app'") "cd 'my app' "
-eq 'b again goes back' (b "cd 'my app' ") "cd 'my app'"
+eq 'b again goes back to the folders' (b "cd 'my app' ") 'cd '
+eq 'and marks the repository' (s 'cd ')[$p::Mark-1] "cd 'my app'"
 $null=[IO.Directory]::CreateDirectory("$t/my appb"); Set-Location $t; $p.GetField('last','NonPublic,Static').SetValue($null,$null); $p.GetField('walked','NonPublic,Static').SetValue($null,$null)
 eq 'a typed path may go on' ([string](b "cd 'my app'")) ''
 [IO.Directory]::Delete("$t/my appb"); $p.GetField('last','NonPublic,Static').SetValue($null,$null)
