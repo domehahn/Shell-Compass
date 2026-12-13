@@ -8,7 +8,7 @@ Ein Datei-Explorer für die rechte Sidebar von [Orca](https://www.onorca.dev), d
 - Anderer Terminal-Tab oder andere Pane: Der Baum zeigt deren Ordner.
 - Claude Code im Terminal: Der Baum folgt dem Ordner der Sitzung.
 - Git: Geänderte, neue und konfliktbehaftete Dateien sind farbig, ebenso die Ordner darum. <kbd>b</kbd> zeigt die
-  Branches eines Repositorys und wechselt sie.
+  Branches eines Repositorys und wechselt sie. `main ↑2 ↓1` heißt: zwei Commits zum Pushen, einer zum Pullen.
 - Neuer Tab: <kbd>n</kbd> öffnet den gewählten Ordner in einem neuen Terminal-Tab.
 - Ordnerliste für `cd`: Beim Tippen wählst du Ordner mit den Pfeiltasten, Ebene für Ebene. Optional, siehe unten.
 - Dazwischen kannst du frei blättern. Der Baum springt erst, wenn sich Tab oder Ordner ändern.
@@ -54,7 +54,12 @@ Die Ordnervorschläge für `cd` aktualisierst du getrennt: `git pull` in deinem 
 | <kbd>b</kbd> | auf einem Git-Repository: die anderen Branches anzeigen |
 | <kbd>n</kbd> | den gewählten Ordner in einem neuen Terminal-Tab öffnen |
 
-Git-Repositorys zeigen ihren aktuellen Branch. In der Branch-Liste wählen <kbd>↓</kbd> und <kbd>↑</kbd>, <kbd>Enter</kbd>
+Git-Repositorys zeigen ihren aktuellen Branch. Dahinter zählt ↑ die Commits, die noch nicht in seinem
+Upstream sind, und ↓ die im Upstream, die du noch nicht geholt hast. Die Zahlen gelten seit deinem letzten
+Fetch: Das Panel holt nie selbst etwas vom Server. Fährst du mit der Maus darüber, steht es ausführlich da, auch wenn
+der Upstream nicht mehr existiert.
+
+In der Branch-Liste wählen <kbd>↓</kbd> und <kbd>↑</kbd>, <kbd>Enter</kbd>
 wechselt. Nochmal <kbd>b</kbd> oder <kbd>Esc</kbd> schließt die Liste, und der Branch bleibt, wie er war. Würde der
 Wechsel deine Änderungen überschreiben, lehnt Git ihn ab, und das Panel zeigt die Meldung.
 
@@ -130,7 +135,8 @@ pausiert, wenn das Panel nicht sichtbar ist.
 Das Plugin läuft als `trusted-worker`, also mit allen Rechten deines Benutzerkontos. Läuft Orca als Administrator,
 gilt das auch für das Plugin.
 
-- Es baut selbst keine Netzwerkverbindungen auf, hat keine npm-Abhängigkeiten und lädt keinen fremden Code nach.
+- Es baut selbst keine Netzwerkverbindungen auf, hat keine npm-Abhängigkeiten und lädt keinen fremden Code nach. Es
+  fetcht nie, ↑ und ↓ gelten also seit deinem letzten Fetch.
 - Es startet nur Orcas CLI, Git und Systemprogramme über den vollen Pfad: unter Windows `explorer.exe` und
   `powershell.exe` (zum Kopieren), unter macOS `ps`, `lsof`, `pbcopy` und `open -R`.
 - Für <kbd>n</kbd> darf es Terminals öffnen. Es tippt dort nur `cd` und den Ordner, sicher in Anführungszeichen.

@@ -1,7 +1,7 @@
 // The sidebar panel: an address line, a filter and the tree. Orca's own Tree cannot colour single rows.
 import './protocol'
 import type { Mark } from './protocol'
-import { createTree, type Ask, type Row, type Saved } from './tree'
+import { branchHint, branchLabel, createTree, type Ask, type Row, type Saved } from './tree'
 
 const LOOK_AGAIN = 4000
 
@@ -148,8 +148,9 @@ async function open(): Promise<void> {
     const [label, branch, sign] = Array.from(node.children).slice(2) as HTMLElement[]
     node.className = `row ${row.folder ? 'folder' : 'file'}`
     node.style.paddingLeft = `${4 + row.depth * 12}px`
-    if (branch.textContent !== (row.branch ?? '')) branch.textContent = row.branch ?? ''
-    node.title = row.note ? '' : row.choice ? `Enter or double click: switch to ${row.choice}` : row.branch ? `${row.path}\nGit repository on ${row.branch}. Press b for other branches` : row.mark ? `${row.path}\n${row.folder ? `contains: ${meaning}` : meaning}` : row.path
+    const shown = row.branch ? branchLabel(row.branch, row.tracking) : ''
+    if (branch.textContent !== shown) branch.textContent = shown
+    node.title = row.note ? '' : row.choice ? `Enter or double click: switch to ${row.choice}` : row.branch ? `${row.path}\n${branchHint(row.branch, row.tracking)}\nPress b for other branches` : row.mark ? `${row.path}\n${row.folder ? `contains: ${meaning}` : meaning}` : row.path
     node.setAttribute('aria-level', String(row.depth + 1))
     node.setAttribute('aria-selected', String(row.path === chosen()))
     if (row.folder) node.setAttribute('aria-expanded', String(row.open))
@@ -164,8 +165,9 @@ async function open(): Promise<void> {
   function draw(): void {
     const here = state.listings[state.root]
     name.textContent = here?.name ?? ''
-    branch.textContent = here?.branch ?? ''
-    branch.title = here?.branch ? `Git repository on ${here.branch}` : ''
+    const tracking = state.tracking[state.root]
+    branch.textContent = here?.branch ? branchLabel(here.branch, tracking) : ''
+    branch.title = here?.branch ? branchHint(here.branch, tracking) : ''
     list.setAttribute('aria-busy', String(state.busy))
     where.textContent = where.title = tree.current()
     problem.textContent = state.problem

@@ -5,7 +5,7 @@ import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { branchOf } from './browse'
-import { listBranches, parseStatus, readMarks, switchBranch } from './git'
+import { listBranches, parseStatus, parseTracking, readMarks, readTracking, switchBranch } from './git'
 
 async function withRepository(run: (top: string, git: (...args: string[]) => void) => Promise<void>): Promise<void> {
   const top = await mkdtemp(path.join(os.tmpdir(), 'marks-'))
@@ -115,4 +115,46 @@ test('lists the other branches and switches', () =>
     git('checkout', '-q', '--detach')
     assert.match((await branchOf(top))!, /^[0-9a-f]{7}$/)
     assert.equal(await branchOf(path.join(top, 'nothing')), undefined)
+  }))
+
+test('reads how a branch stands to its upstream', () => {
+  assert.deepEqual(parseTracking('origin/main', 'ahead 2, behind 13'), { upstream: 'origin/main', ahead: 2, behind: 13, gone: false })
+  assert.deepEqual(parseTracking('origin/main', 'behind 1'), { upstream: 'origin/main', ahead: 0, behind: 1, gone: false })
+  assert.deepEqual(parseTracking('origin/x', 'gone'), { upstream: 'origin/x', ahead: 0, behind: 0, gone: true })
+  assert.deepEqual(parseTracking('origin/main', ''), { upstream: 'origin/main', ahead: 0, behind: 0, gone: false })
+  assert.equal(parseTracking('', ''), null)
+})
+
+test('counts commits ahead of and behind the upstream without fetching', () =>
+  withRepository(async (top, git) => {
+    const file = path.join(top, 'f')
+    git('checkout', '-q', '-b', 'main')
+    await writeFile(file, 'one')
+    git('add', '.')
+    git('commit', '-qm', 'one')
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+    git('config', 'branch.main.remote', 'origin')
+    git('config', 'branch.main.merge', 'refs/heads/main')
+    git('config', 'remote.origin.url', path.join(top, 'nowhere'))
+    git('config', 'remote.origin.fetch', '+refs/heads/*:refs/remotes/origin/*')
+    assert.deepEqual(await readTracking([top]), { [top]: { upstream: 'origin/main', ahead: 0, behind: 0, gone: false } })
+
+    // The server moved on by one commit, and two were made here.
+    git('commit', '-q', '--allow-empty', '-m', 'there')
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+    git('reset', '-q', '--hard', 'HEAD~1')
+    for (const m of ['a', 'b']) git('commit', '-q', '--allow-empty', '-m', m)
+    assert.deepEqual((await readTracking([top]))[top], { upstream: 'origin/main', ahead: 2, behind: 1, gone: false })
+
+    git('update-ref', '-d', 'refs/remotes/origin/main')
+    assert.deepEqual((await readTracking([top]))[top], { upstream: 'origin/main', ahead: 0, behind: 0, gone: true })
+
+    // No upstream, a detached head, and no repository at all give nothing.
+    git('checkout', '-q', '-b', 'alone')
+    git('checkout', '-q', '--detach')
+    const plain = await mkdtemp(path.join(os.tmpdir(), 'plain-'))
+    assert.deepEqual(await readTracking([top, plain]), {})
+    git('checkout', '-q', 'alone')
+    assert.deepEqual(await readTracking([top]), {})
+    await rm(plain, { recursive: true })
   }))

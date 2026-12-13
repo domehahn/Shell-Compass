@@ -1,6 +1,6 @@
 import { assert, test } from 'orca/testing'
 import type { Item, Listing, Marks, Place } from './protocol'
-import { createTree, type Ask, type Saved } from './tree'
+import { branchHint, branchLabel, createTree, type Ask, type Saved } from './tree'
 
 /** A small made-up disk: folder path to the names in it; a name ending in `/` is a folder. */
 const DISK: Record<string, string[]> = {
@@ -23,11 +23,13 @@ function listingOf(path: string, disk: Record<string, string[]>): Listing {
 
 async function start(given: { place?: Place; saved?: Saved; marks?: Marks; names?: string[] } = {}) {
   const sent: string[] = []
+  const asked: string[] = []
   const disk = { ...DISK }
   let saved: Saved | null = null
   const answers: Record<string, (input: never) => unknown> = {
     browse: ({ path }: { path: string }) => ({ listing: listingOf(path || 'X:\\work', disk), target: null }),
     marks: () => given.marks ?? { items: {}, inside: {} },
+    tracking: ({ paths }: { paths: string[] }) => (asked.push(...paths), { 'X:\\work\\app': { upstream: 'origin/main', ahead: 2, behind: 1, gone: false } }),
     where: () => ({ place: given.place ?? null, fileManager: 'Explorer' }),
     open: ({ path }: { path: string }) => (sent.push(`open ${path}`), { failed: path.endsWith('todo.txt') ? 'locked' : null }),
     tab: ({ path }: { path: string }) => (sent.push(`tab ${path}`), { failed: path.endsWith('lib') ? 'no room' : null }),
@@ -45,7 +47,7 @@ async function start(given: { place?: Place; saved?: Saved; marks?: Marks; names
     }
   }
   const names = () => tree.rows().map((r) => r.name)
-  return { tree, sent, disk, press, names, saved: () => saved, root: () => tree.state.root }
+  return { tree, sent, asked, disk, press, names, saved: () => saved, root: () => tree.state.root }
 }
 
 test('a click opens a folder in place, Enter goes into it', async () => {
@@ -165,4 +167,18 @@ test('says when there is no other branch', async () => {
   await press('ArrowDown', 'ArrowDown', 'b', 'ArrowDown', 'Enter')
   assert.ok(names().includes('No other branches'))
   assert.deepEqual(sent, [])
+})
+
+test('shows how far a repository is ahead of and behind its upstream', async () => {
+  const { tree, asked } = await start()
+  assert.ok(asked.includes('X:\\work\\app'))
+  const app = tree.rows().find((r) => r.name === 'app')!
+  assert.deepEqual(app.tracking, { upstream: 'origin/main', ahead: 2, behind: 1, gone: false })
+  assert.equal(tree.rows().find((r) => r.name === 'lib')!.tracking, undefined)
+  assert.equal(branchLabel('main', app.tracking), 'main ↑2 ↓1')
+  assert.equal(branchLabel('main', { upstream: 'origin/main', ahead: 0, behind: 0, gone: false }), 'main')
+  assert.equal(branchLabel('main'), 'main')
+  assert.match(branchHint('main', app.tracking), /2 commits not pushed to origin\/main\. 1 commit on origin\/main not pulled/)
+  assert.match(branchHint('main', { upstream: 'origin/x', ahead: 0, behind: 0, gone: true }), /no longer exists/)
+  assert.match(branchHint('main'), /no upstream\.$/)
 })

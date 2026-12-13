@@ -3,7 +3,8 @@ import { execFile } from 'node:child_process'
 import { access, constants } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import type { Mark, Marks } from './protocol'
+import { branchOf } from './browse'
+import type { Mark, Marks, Tracking } from './protocol'
 
 const WINDOWS = process.platform === 'win32'
 
@@ -102,6 +103,37 @@ async function changesBelow(top: string): Promise<[string, Mark][] | null> {
 }
 
 const MOST_BRANCHES = 200
+
+/** Repositories whose upstream is looked up in one go. */
+const MOST_TRACKED = 24
+
+/** Reads `%(upstream:track,nobracket)`: `ahead 2, behind 1`, `gone`, or nothing when both are the same. */
+export function parseTracking(upstream: string, track: string): Tracking | null {
+  if (!upstream) return null
+  const count = (word: string) => Number(new RegExp(`${word} (\\d+)`).exec(track)?.[1] ?? 0)
+  return { upstream, ahead: count('ahead'), behind: count('behind'), gone: track === 'gone' }
+}
+
+/**
+ * How the current branch of each repository stands to its upstream. Only reads what is already there:
+ * nothing is fetched, and no part of the working folder is looked at, so no filter or hook can run.
+ */
+export async function readTracking(tops: readonly string[]): Promise<Record<string, Tracking>> {
+  const found: Record<string, Tracking> = {}
+  await Promise.all(
+    tops.slice(0, MOST_TRACKED).map(async (top) => {
+      const branch = await branchOf(top)
+      if (!branch) return
+      const ref = `refs/heads/${branch}`
+      const out = await run(top, ['-c', 'core.fsmonitor=false', '-c', 'safe.bareRepository=explicit', 'for-each-ref', '--format=%(refname)%00%(upstream:short)%00%(upstream:track,nobracket)', ref]).catch(() => '')
+      // The pattern also matches branches below it, such as `refs/heads/<branch>/x`.
+      const [, upstream = '', track = ''] = out.split(/\r?\n/).map((l) => l.split('\0')).find(([name]) => name === ref) ?? []
+      const tracking = parseTracking(upstream, track)
+      if (tracking) found[top] = tracking
+    })
+  )
+  return found
+}
 
 /** All branches but the current one, the newest first. One that is only on a server has its name in front. */
 export async function listBranches(top: string): Promise<string[]> {

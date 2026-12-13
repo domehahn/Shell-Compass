@@ -1,10 +1,10 @@
 // What the panel knows and does, apart from drawing: the tree, moving around in it, following the terminal.
 import type { PluginRequests } from 'orca'
-import type { Listing, Mark, Marks, Place } from './protocol'
+import type { Listing, Mark, Marks, Place, Tracking } from './protocol'
 
 const MOST_ROWS = 3000
 
-export type Ask = <K extends 'browse' | 'marks' | 'branches' | 'switch' | 'tab' | 'where' | 'open' | 'show' | 'copy'>(
+export type Ask = <K extends 'browse' | 'marks' | 'branches' | 'tracking' | 'switch' | 'tab' | 'where' | 'open' | 'show' | 'copy'>(
   name: K,
   ...input: PluginRequests[K] extends { input: infer I } ? [I] : []
 ) => Promise<PluginRequests[K]['output']>
@@ -23,10 +23,34 @@ export type Row = {
   mark?: Mark
   /** The branch of a folder that is a Git repository. */
   branch?: string
+  /** How that branch stands to its upstream. */
+  tracking?: Tracking
   /** A branch to switch to. `path` is then only a key. */
   choice?: string
   /** Only tells how many items were left out. */
   note?: boolean
+}
+
+/** A branch name with arrows for commits not pushed (↑) and not pulled yet (↓). */
+export function branchLabel(branch: string, tracking?: Tracking): string {
+  if (!tracking) return branch
+  const arrows = [tracking.ahead ? `↑${tracking.ahead}` : '', tracking.behind ? `↓${tracking.behind}` : ''].filter(Boolean).join(' ')
+  return arrows ? `${branch} ${arrows}` : branch
+}
+
+/** The tooltip for a repository: its branch and how it stands to its upstream. */
+export function branchHint(branch: string, tracking?: Tracking): string {
+  const commits = (n: number) => (n === 1 ? '1 commit' : `${n} commits`)
+  const parts = [`Git repository on ${branch}.`]
+  if (!tracking) parts.push('It has no upstream.')
+  else if (tracking.gone) parts.push(`Its upstream ${tracking.upstream} no longer exists.`)
+  else if (!tracking.ahead && !tracking.behind) parts.push(`Same as ${tracking.upstream}.`)
+  else {
+    if (tracking.ahead) parts.push(`${commits(tracking.ahead)} not pushed to ${tracking.upstream}.`)
+    if (tracking.behind) parts.push(`${commits(tracking.behind)} on ${tracking.upstream} not pulled.`)
+  }
+  if (tracking) parts.push('As of the last fetch.')
+  return parts.join(' ')
 }
 
 export function createTree(ask: Ask, changed: () => void, save: (state: Saved) => void = () => {}) {
@@ -35,6 +59,8 @@ export function createTree(ask: Ask, changed: () => void, save: (state: Saved) =
     /** Every folder read so far below the root, by path. */
     listings: {} as Record<string, Listing>,
     marks: { items: {}, inside: {} } as Marks,
+    /** Upstream state of the repositories in the tree, by their top folder. */
+    tracking: {} as Record<string, Tracking>,
     open: [] as string[],
     picked: '',
     filter: '',
@@ -63,8 +89,15 @@ export function createTree(ask: Ask, changed: () => void, save: (state: Saved) =
 
   async function readMarks(): Promise<void> {
     const mine = ++marking
-    const marks = await ask('marks', { folders: [state.root, ...state.open] }).catch(() => null)
-    if (marks && mine === marking) change({ marks })
+    const shown = [state.root, ...state.open]
+    const repositories = shown.flatMap((p) => [...(p === state.root && state.listings[p]?.branch ? [p] : []), ...(state.listings[p]?.items ?? []).filter((i) => i.branch).map((i) => i.path)])
+    const [marks, tracking] = await Promise.all([
+      ask('marks', { folders: shown }).catch(() => null),
+      repositories.length ? ask('tracking', { paths: repositories }).catch(() => null) : {}
+    ])
+    if (mine !== marking) return
+    if (marks) change({ marks })
+    if (tracking) change({ tracking })
   }
 
   async function moveTo(path: string): Promise<void> {
@@ -73,7 +106,7 @@ export function createTree(ask: Ask, changed: () => void, save: (state: Saved) =
       const { listing, target } = await fetchFolder(path)
       if (mine !== turn) return
       const marks = { items: {}, inside: {} }
-      change({ root: listing.path, listings: { [listing.path]: listing }, marks, open: [], branches: null, picked: target ?? '', filter: '', problem: '' })
+      change({ root: listing.path, listings: { [listing.path]: listing }, marks, tracking: {}, open: [], branches: null, picked: target ?? '', filter: '', problem: '' })
       await readMarks()
     } catch (reason) {
       if (mine === turn) complain(`Cannot open ${path}`)(reason as Error)
@@ -198,7 +231,8 @@ export function createTree(ask: Ask, changed: () => void, save: (state: Saved) =
         if (wanted && !inner.length && !item.name.toLowerCase().includes(wanted)) continue
         left--
         const mark = state.marks.items[item.path] ?? state.marks.inside[path]
-        out.push({ ...item, depth, open, quiet: item.folder && item.name.startsWith('.'), mark }, ...inner)
+        const tracking = item.branch ? state.tracking[item.path] : undefined
+        out.push({ ...item, depth, open, quiet: item.folder && item.name.startsWith('.'), mark, tracking }, ...inner)
       }
       if (listing?.omitted && !wanted) out.push({ path: `more in ${path}`, name: `… and ${listing.omitted} more`, depth, folder: false, open: false, quiet: true, note: true })
       return out

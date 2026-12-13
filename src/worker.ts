@@ -3,7 +3,7 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import './protocol'
 import { browse, locate } from './browse'
 import { createFollower } from './follow'
-import { listBranches, readMarks, switchBranch } from './git'
+import { listBranches, readMarks, readTracking, switchBranch } from './git'
 import { copyText, reveal } from './system'
 import { openTab } from './tab'
 
@@ -29,6 +29,7 @@ export default function start(orca: OrcaWorkerApi): void {
 
   panels.handle('browse', ({ path, dotfiles }) => browse(path, dotfiles))
   panels.handle('marks', ({ folders }) => readMarks(folders))
+  panels.handle('tracking', ({ paths }) => readTracking(paths))
   panels.handle('branches', ({ path }) =>
     listBranches(path).then(
       (names) => ({ names, failed: null }),

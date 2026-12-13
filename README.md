@@ -28,6 +28,7 @@ PS C:\> cd dev
 - **Follows Claude Code:** in a terminal that runs Claude Code, the panel shows the session's folder.
 - **Shows Git changes:** changed, new and conflicting files are coloured, and so are the folders around them.
 - **Switches branches:** <kbd>b</kbd> on a repository lists its branches.
+- **Shows what is not pushed or pulled:** `main ↑2 ↓1` means two commits to push and one to pull.
 - **Opens new tabs:** <kbd>n</kbd> opens the chosen folder in a new terminal tab.
 - **Stays out of the way:** browse freely; the panel moves only when the terminal or its folder changes.
 - **Walks the folder tree for `cd`:** pick folders with the arrow keys, level by level. Optional, see below.
@@ -65,7 +66,11 @@ The folder suggestions for `cd` are updated separately: run `git pull` in your c
 | <kbd>b</kbd> | on a Git repository: list the other branches |
 | <kbd>n</kbd> | open the chosen folder in a new terminal tab |
 
-Git repositories show their current branch. In the branch list, <kbd>↓</kbd> and <kbd>↑</kbd> choose and
+Git repositories show their current branch. Behind it, ↑ counts the commits not yet pushed to its upstream
+and ↓ those on the upstream not yet pulled. The counts are as of your last fetch: the panel never fetches by
+itself. Hovering shows the details, also when the upstream no longer exists.
+
+In the branch list, <kbd>↓</kbd> and <kbd>↑</kbd> choose and
 <kbd>Enter</kbd> switches. <kbd>b</kbd> again or <kbd>Esc</kbd> closes the list, and the branch stays as it was. Git
 refuses to switch when that would overwrite your changes; the panel then shows its message.
 
@@ -138,7 +143,7 @@ while the panel is hidden.
 
 The panel's worker runs with the rights of your user account. It
 
-- opens no network connections of its own and has no dependencies,
+- opens no network connections of its own and has no dependencies; it never fetches, so ↑ and ↓ are as of your last fetch,
 - starts only Orca's command line tool, Git and system programs, by their full path,
 - turns off monitors, hooks and filters named in a repository's own settings when it looks for changes, so browsing a
   repository does not run its programs. Switching a branch runs them, just as `git switch` in a terminal does,

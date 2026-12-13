@@ -28,6 +28,9 @@ export type Place = { id: string; folder: string }
 /** What Git says about a file, or about what is in a folder. */
 export type Mark = 'modified' | 'added' | 'renamed' | 'untracked' | 'deleted' | 'conflict'
 
+/** How a branch stands to the one it was pushed to, as far as the last fetch knows. */
+export type Tracking = { upstream: string; ahead: number; behind: number; gone: boolean }
+
 /** `items`: marks by path. `inside`: folders whose whole contents have the same mark. */
 export type Marks = { items: Record<string, Mark>; inside: Record<string, Mark> }
 
@@ -39,6 +42,8 @@ declare module 'orca' {
     marks: { input: { folders: string[] }; output: Marks }
     /** The branches of a repository one can switch to: all but the current one, the newest first. */
     branches: { input: { path: string }; output: { names: string[]; failed: string | null } }
+    /** For repositories by their top folder: how far the current branch is ahead of and behind its upstream. */
+    tracking: { input: { paths: string[] }; output: Record<string, Tracking> }
     switch: { input: { path: string; branch: string }; output: { failed: string | null } }
     /** The terminal to follow. Asking also keeps the worker watching for a few seconds more. */
     where: { output: { place: Place | null; fileManager: string } }
