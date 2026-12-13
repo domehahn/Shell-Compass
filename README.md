@@ -1,6 +1,7 @@
 # Shell Compass
 
 [![Tests](https://github.com/domehahn/Shell-Compass/actions/workflows/test.yml/badge.svg)](https://github.com/domehahn/Shell-Compass/actions/workflows/test.yml)
+[![Release](https://img.shields.io/github/v/release/domehahn/Shell-Compass)](https://github.com/domehahn/Shell-Compass/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Orca 1.4.308+](https://img.shields.io/badge/Orca-1.4.308%2B-5b5bd6.svg)](https://www.onorca.dev)
 ![Windows and macOS](https://img.shields.io/badge/platform-Windows%20%7C%20macOS-lightgrey.svg)
