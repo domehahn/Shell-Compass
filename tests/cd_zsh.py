@@ -14,6 +14,11 @@ repo = os.path.join(top, 'my app')
 for args in ('init -q -b main', '-c user.name=t -c user.email=t@example.com commit -q --allow-empty -m x', 'branch two', "branch it's", 'update-ref refs/remotes/o/far HEAD', 'update-ref refs/remotes/o/two HEAD', 'config remote.o.fetch +refs/heads/*:refs/remotes/o/*', 'config remote.o.url .'):
     subprocess.run(['git', '-C', repo] + args.split(), check=True)
 config = tempfile.mkdtemp()
+# Stands in for Orca's command line tool and writes down what it was asked.
+asked = config + '/asked'
+with open(config + '/orca', 'w') as tool:
+    tool.write(f"#!/bin/sh\nprintf '%s\\n' \"$@\" > '{asked}'\n")
+os.chmod(config + '/orca', 0o755)
 with open(config + '/.zshrc', 'w') as rc:
     if ROOT:
         rc.write(f"module_path=({ROOT}/lib/x86_64-linux-gnu/zsh/5.9)\nfpath=({ROOT}/share/zsh/functions {ROOT}/share/zsh/functions/*(/))\n")
@@ -22,7 +27,7 @@ with open(config + '/.zshrc', 'w') as rc:
 pid, fd = pty.fork()
 if pid == 0:
     shell = ROOT + '/bin/zsh' if ROOT else '/bin/zsh'
-    env = {'ZDOTDIR': config, 'HOME': top, 'TERM': 'xterm', 'LANG': 'en_US.UTF-8' if sys.platform == 'darwin' else 'C.UTF-8', 'PATH': os.environ['PATH']}
+    env = {'ZDOTDIR': config, 'HOME': top, 'TERM': 'xterm', 'LANG': 'en_US.UTF-8' if sys.platform == 'darwin' else 'C.UTF-8', 'PATH': config + ':' + os.environ['PATH'], 'TERM_PROGRAM': 'Orca', 'ORCA_WORKTREE_ID': 'w::/x'}
     os.execve(shell, ['zsh', '-d', '-i'], env)
 fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 30, 80, 0, 0))
 
@@ -120,13 +125,13 @@ try:
 
     def branch():
         return open(repo + '/.git/HEAD').read().strip().replace('ref: refs/heads/', '')
-    shown = send('cd my', DOWN, 'b')
+    shown = send('cd my', DOWN, 'b') + read(1)
     check('b lists the other branches', all(n in shown for n in ('two', "it's", 'o/far')) and 'main' not in shown and 'o/two' not in shown, shown)
     send(ENTER)
     got = folder(), branch()
     check('Enter without a choice only goes there', got == ('my app', 'main'), got)
     back()
-    shown = send('cd my', DOWN, 'b', DOWN, 'b')
+    shown = send('cd my', DOWN, 'b', DOWN, 'b') + read(1)
     check('b again shows the folders', '> my app' in shown, shown)
     send(CLEAR)
     send('cd my', DOWN, 'b', DOWN, DOWN, 'b', ENTER)
@@ -142,9 +147,16 @@ try:
     check('Enter switches', seen == {'two', "it's", 'far'}, seen)
     shown = send('cd sc', DOWN, 'b')
     check('b is a letter elsewhere', 'Scriptsb' in shown or shown.strip() == 'b', shown)
-    send(CLEAR, 'echo bob', ENTER)
-    shown = send('echo other', ENTER, '\x12', 'bob', ENTER)
-    check('b works in the history search', 'bob' in shown and 'other' not in shown, shown)
+    send(CLEAR, 'cd it', DOWN, 'n')
+    time.sleep(0.5)
+    got = open(asked).read().splitlines()
+    check('n opens a new tab', got == ['terminal', 'create', '--json', '--focus', '--command', "cd '" + top + "/it'\\''s'", '--worktree', 'id:w::/x'], got)
+    os.remove(asked)
+    send(CLEAR, 'cd sc', 'n', CLEAR)
+    check('n is a letter while typing', not os.path.exists(asked))
+    send('echo bonbon', ENTER)
+    shown = send('echo other', ENTER, '\x12', 'bonb', ENTER)
+    check('b and n work in the history search', 'bonbon' in shown and 'other' not in shown, shown)
 
     send('cd src', ENTER)
     got = folder()

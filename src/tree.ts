@@ -4,7 +4,7 @@ import type { Listing, Mark, Marks, Place } from './protocol'
 
 const MOST_ROWS = 3000
 
-export type Ask = <K extends 'browse' | 'marks' | 'branches' | 'switch' | 'where' | 'open' | 'show' | 'copy'>(
+export type Ask = <K extends 'browse' | 'marks' | 'branches' | 'switch' | 'tab' | 'where' | 'open' | 'show' | 'copy'>(
   name: K,
   ...input: PluginRequests[K] extends { input: infer I } ? [I] : []
 ) => Promise<PluginRequests[K]['output']>
@@ -50,6 +50,8 @@ export function createTree(ask: Ask, changed: () => void, save: (state: Saved) =
   /** Counts the moves to a new root, so a slow answer cannot replace a newer one. */
   let turn = 0
   let marking = 0
+  /** A second press while the tab opens must not open another. */
+  let opening = false
 
   function change(part: Partial<typeof state>): void {
     Object.assign(state, part)
@@ -163,6 +165,16 @@ export function createTree(ask: Ask, changed: () => void, save: (state: Saved) =
     await reload(true)
   }
 
+  /** Opens the chosen folder, or the root when nothing is chosen, in a new terminal tab. */
+  async function openTab(): Promise<void> {
+    const item = state.picked ? itemAt(state.picked) : { path: state.root, folder: true }
+    if (!item?.folder || !item.path || opening) return
+    opening = true
+    const { failed } = await ask('tab', { path: item.path }).catch((reason: Error) => ({ failed: reason.message }))
+    opening = false
+    change({ problem: failed ? `Cannot open a tab in ${item.path}: ${failed}` : '' })
+  }
+
   /** Enter or a double click: goes into a folder, opens a file. */
   async function enter(path: string): Promise<void> {
     const item = itemAt(path)
@@ -218,6 +230,10 @@ export function createTree(ask: Ask, changed: () => void, save: (state: Saved) =
       else if (name === 'Enter') void switchBranch()
       else if (name === 'Escape') change({ branches: null })
       else return false
+      return true
+    }
+    if (name === 'n') {
+      void openTab()
       return true
     }
     const all = rows().filter((r) => !r.note)

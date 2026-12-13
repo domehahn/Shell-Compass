@@ -30,6 +30,7 @@ async function start(given: { place?: Place; saved?: Saved; marks?: Marks; names
     marks: () => given.marks ?? { items: {}, inside: {} },
     where: () => ({ place: given.place ?? null, fileManager: 'Explorer' }),
     open: ({ path }: { path: string }) => (sent.push(`open ${path}`), { failed: path.endsWith('todo.txt') ? 'locked' : null }),
+    tab: ({ path }: { path: string }) => (sent.push(`tab ${path}`), { failed: path.endsWith('lib') ? 'no room' : null }),
     branches: () => ({ names: given.names ?? ['fix', 'origin/new'], failed: null }),
     switch: ({ path, branch }: { path: string; branch: string }) => (sent.push(`switch ${path} ${branch}`), { failed: branch === 'fix' ? null : 'changes in the way' })
   }
@@ -147,6 +148,16 @@ test('b lists branches, Enter switches, b again leaves everything as it is', asy
   await press('b', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter')
   assert.equal(tree.state.problem, 'Cannot switch to origin/new: changes in the way')
   assert.equal(tree.state.busy, false)
+})
+
+test('n opens the chosen folder in a new tab', async () => {
+  const { tree, sent, press } = await start()
+  await press('n', 'ArrowDown', 'ArrowDown', 'n')
+  assert.deepEqual(sent, ['tab X:\\work', 'tab X:\\work\\app'])
+  await press('End', 'n')
+  assert.equal(sent.length, 2, 'not for files')
+  await press('ArrowUp', 'ArrowUp', 'n')
+  assert.equal(tree.state.problem, 'Cannot open a tab in X:\\work\\lib: no room')
 })
 
 test('says when there is no other branch', async () => {

@@ -44,6 +44,8 @@ declare module 'orca' {
     where: { output: { place: Place | null; fileManager: string } }
     /** Opens a file in an Orca editor tab, or shows it in the file manager outside all workspaces. */
     open: { input: { path: string }; output: { failed: string | null } }
+    /** Opens a new terminal tab in a folder. */
+    tab: { input: { path: string }; output: { failed: string | null } }
     show: { input: { path: string }; output: { done: boolean } }
     copy: { input: { text: string }; output: { done: boolean } }
   }

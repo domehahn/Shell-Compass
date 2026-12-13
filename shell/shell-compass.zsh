@@ -1,7 +1,7 @@
 # Shows the folders you can go to as a list while you type `cd `. Load it from ~/.zshrc:
 #   source ~/path/to/Shell-Compass/shell/shell-compass.zsh
 # Down and Up choose, then Right goes into the chosen folder and Left out of it. Enter goes there.
-# With a Git repository chosen, b lists its branches. The typed line changes only when you choose.
+# With a Git repository chosen, b lists its branches. In Orca, n opens the chosen folder in a new tab. The typed line changes only when you choose.
 
 [[ -o interactive ]] && autoload -Uz is-at-least add-zle-hook-widget && is-at-least 5.3 || return 0
 (( ${+_compass_names} )) && return 0
@@ -119,8 +119,8 @@ _compass_left() {
   _compass_walk $_compass_front$above ${place:t}
 }
 
-# Finds the Git repository a cd line names, for `b`. Fails when `b` is just a letter.
-_compass_repository() {
+# Puts the folder a cd line names in REPLY, for `b` and `n`. Fails when there is none.
+_compass_place() {
   emulate -L zsh
   setopt extendedglob
   (( CURSOR == $#BUFFER )) || return 1
@@ -131,9 +131,15 @@ _compass_repository() {
   REPLY=${(Q)raw}
   [[ $raw == \~/* ]] && REPLY=$HOME/${REPLY#\~/}
   [[ $REPLY == /* ]] || REPLY=$PWD/$REPLY
-  [[ -e $REPLY/.git ]] || return 1
+  [[ -d $REPLY ]]
+}
+_compass_chosen() { (( _compass_at )) || [[ $BUFFER == $_compass_walked ]] }
+# Fails when `b` is just a letter.
+_compass_repository() {
+  emulate -L zsh
+  _compass_place && [[ -e $REPLY/.git ]] || return 1
   # A typed path may go on with a b; a chosen one is complete.
-  (( _compass_at )) || [[ $BUFFER == $_compass_walked ]] && return 0
+  _compass_chosen && return 0
   local -a longer=( ${REPLY}b*(N-/) )
   (( ! $#longer ))
 }
@@ -175,6 +181,17 @@ _compass_b() {
   (( $#found )) || zle -M 'No other branches'
 }
 
+_compass_n() {
+  emulate -L zsh
+  local REPLY
+  if (( _compass_branches )) || ! _compass_chosen || ! _compass_place; then zle ${_compass_keys[$KEYS]:-self-insert}; return; fi
+  local orca=${commands[orca]:-/Applications/Orca.app/Contents/Resources/bin/orca}
+  local -a where
+  [[ -n $ORCA_WORKTREE_ID ]] && where=( --worktree id:$ORCA_WORKTREE_ID )
+  # The name is only text for the new shell, whatever the folder is called.
+  $orca terminal create --json --focus --command "cd '${REPLY//\'/'\''}'" $where </dev/null &>/dev/null || zle -M 'Orca cannot open a tab'
+}
+
 # Without a list, the keys do what they did before.
 _compass_down() {
   if (( $#_compass_names )); then _compass_choose $(( _compass_at < $#_compass_names ? _compass_at + 1 : 0 ))
@@ -191,10 +208,12 @@ zle -N _compass_up
 zle -N _compass_right
 zle -N _compass_left
 zle -N _compass_b
+zle -N _compass_n
 typeset -gA _compass_keys
 () {
   local key old
-  for key in $'\e[B' $'\eOB' $'\e[A' $'\eOA' $'\e[C' $'\eOC' $'\e[D' $'\eOD' b; do
+  for key in $'\e[B' $'\eOB' $'\e[A' $'\eOA' $'\e[C' $'\eOC' $'\e[D' $'\eOD' b n; do
+    [[ $key == n && $TERM_PROGRAM != Orca ]] && continue
     old=${${(z)"$(bindkey -- $key)"}[2]}
     [[ $old == undefined-key ]] || _compass_keys[$key]=$old
     case $key in
@@ -203,10 +222,12 @@ typeset -gA _compass_keys
       (*C) bindkey -- $key _compass_right ;;
       (*D) bindkey -- $key _compass_left ;;
       (b) bindkey b _compass_b ;;
+      (n) bindkey n _compass_n ;;
     esac
   done
 }
-# While searching the history, b stays a letter; any other widget would end the search.
+# While searching the history, b and n stay letters; any other widget would end the search.
 bindkey -M isearch b self-insert
+bindkey -M isearch n self-insert
 add-zle-hook-widget line-init _compass_reset
 add-zle-hook-widget line-pre-redraw _compass_redraw

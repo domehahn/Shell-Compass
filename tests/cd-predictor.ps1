@@ -53,6 +53,10 @@ eq 'branch lines' ($lines | Sort-Object) (@("cd 'my app' && git switch two","cd 
 Invoke-Expression "$(@($lines) -like '*über') 2>&1" | Out-Null
 eq 'switches' (Get-Content "$r/.git/HEAD") 'ref: refs/heads/über'
 Set-Location $t
+# new tab
+eq 'n is a letter while typing' ([string]$p::ChosenFolder('cd src',6)) ''
+eq 'tab on Windows' $p::GoTo('C:\it''s $(x)',$true) 'cd -LiteralPath ''C:\it''''s $(x)'''
+eq 'tab elsewhere' $p::GoTo('/it''s $(x)',$false) 'cd ''/it''\''''s $(x)'''
 # every suggestion really goes to its folder
 $seen=@(); foreach($l in (s 'cd ')){ Set-Location $t; Invoke-Expression $l; $seen += Split-Path $PWD -Leaf }
 eq 'go' ($seen | Sort-Object) ($names | ? {$_ -ne '.git'} | Sort-Object)

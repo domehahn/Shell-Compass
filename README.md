@@ -50,6 +50,7 @@ right sidebar.
 | Double click, <kbd>Enter</kbd> | go into a folder, open a file |
 | <kbd>↓</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>←</kbd> | walk through the tree |
 | <kbd>b</kbd> | on a Git repository: list the other branches |
+| <kbd>n</kbd> | open the chosen folder in a new terminal tab |
 
 Git repositories show their current branch. In the branch list, <kbd>↓</kbd> and <kbd>↑</kbd> choose and
 <kbd>Enter</kbd> switches. <kbd>b</kbd> again or <kbd>Esc</kbd> closes the list, and the branch stays as it was. Git
@@ -91,6 +92,7 @@ Type `cd` and a space, then:
 | <kbd>→</kbd> | go into the chosen folder and list what is in it |
 | <kbd>←</kbd> | go back out, also above the folder you started in |
 | <kbd>b</kbd> | with a Git repository chosen: list its other branches; again: back to the folders |
+| <kbd>n</kbd> | with a folder chosen, in Orca: open it in a new tab; the line stays as it is |
 | <kbd>Enter</kbd> | run the line as it stands |
 
 Choosing a branch puts the whole command in the line, such as `cd app && git switch fix`. Without a choice,
@@ -132,6 +134,8 @@ The panel's worker runs with the rights of your user account. It
 - ignores network paths in terminal output, so text in a terminal cannot make it contact a server,
 - reads terminal output and Claude Code logs to find the folder, and neither stores nor sends them.
 
+It may also open terminals, for <kbd>n</kbd>. All it types there is `cd` and the folder, quoted.
+
 Suggested folder names are quoted, so a folder called `$(something)` is only ever a name.
 
 ## Limits
@@ -141,6 +145,7 @@ Suggested folder names are quoted, so a folder called `$(something)` is only eve
 - **macOS:** PowerShell is not followed, nor is a second shell started inside the first. The parts that use the system
   are tested on macOS; the whole plugin has not been tried in Orca on a Mac yet.
 - SSH terminals are not followed.
+- On Windows, <kbd>n</kbd> always opens PowerShell, whatever your default shell is.
 - With an editor tab in front, Orca reports the first terminal as active, so the panel can jump there. Files opened
   from the panel are not affected.
 

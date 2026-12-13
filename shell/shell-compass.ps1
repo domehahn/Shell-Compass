@@ -1,7 +1,8 @@
 # Shows the folders you can go to as a list while you type `cd `. Load it from your PowerShell profile:
 #   . 'C:\path\to\Shell-Compass\shell\shell-compass.ps1'
 # Down and Up choose, then Right goes into the chosen folder and Left out of it. Enter goes there,
-# Escape drops the choice. With a Git repository chosen, b lists its branches and goes back again. F2 switches between list and inline view.
+# Escape drops the choice. With a Git repository chosen, b lists its branches and goes back again.
+# In Orca, n opens the chosen folder in a new tab. F2 switches between list and inline view.
 # -WithHistory also lists earlier commands, for every command you type.
 param([switch]$WithHistory)
 
@@ -77,6 +78,20 @@ if (-not (Get-Module PSReadLine) -or [Console]::IsInputRedirected -or [Console]:
                         [Microsoft.PowerShell.PSConsoleReadLine]::Replace(0, $line.Length, $next)
                         for ($i = [ShellCompass.CdPredictor]::Mark; $i -gt 0; $i--) { [Microsoft.PowerShell.PSConsoleReadLine]::NextSuggestion() }
                     }
+                }
+            }
+            $bound = Get-PSReadLineKeyHandler -Chord n | Select-Object -First 1
+            if ($env:TERM_PROGRAM -eq 'Orca' -and (-not $bound -or $bound.Function -eq 'SelfInsert')) {
+                Set-PSReadLineKeyHandler -Chord n -BriefDescription ShellCompassTab -Description 'Opens the folder chosen for cd in a new tab of Orca; otherwise types an n.' -ScriptBlock {
+                    param($pressed, $count)
+                    $line = $null; $cursor = 0
+                    [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
+                    $place = [ShellCompass.CdPredictor]::ChosenFolder($line, $cursor)
+                    if ($null -eq $place) { return [Microsoft.PowerShell.PSConsoleReadLine]::SelfInsert($pressed, $count) }
+                    # Not the .cmd of the same name: it would take the folder's name apart.
+                    $orca = Get-Command orca -All -CommandType Application -ErrorAction Ignore | Where-Object { -not $IsWindows -or $_.Extension -eq '.exe' } | Select-Object -First 1
+                    $tool = if ($orca) { $orca.Source } elseif ($IsMacOS) { '/Applications/Orca.app/Contents/Resources/bin/orca' }
+                    if (-not $tool -or -not [ShellCompass.CdPredictor]::OpenTab($tool, $place, $env:ORCA_WORKTREE_ID)) { [Microsoft.PowerShell.PSConsoleReadLine]::Ding() }
                 }
             }
             $commands = $ExecutionContext.SessionState.InvokeCommand

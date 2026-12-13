@@ -1,6 +1,6 @@
 // Suggests folders while `cd` is being typed. PowerShell asks for suggestions on every key press and
 // draws them; this only answers. Step() works out the line for the Left and Right keys, ToggleBranches()
-// the one for `b`. Nothing here changes the line itself, and the only program started is Git, to list branches.
+// the one for `b`. Nothing here changes the line itself. It starts Git to list branches, and Orca to open a tab.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -125,11 +125,44 @@ namespace ShellCompass
             return open.Lines.Where(l => l != line && l.IndexOf(typed, open.Line.Length, StringComparison.OrdinalIgnoreCase) >= 0).Take(MostSuggestions).ToList();
         }
 
+        /// <summary>The folder `n` is about: the one chosen from the list. Null when `n` is just a letter.</summary>
+        public static string ChosenFolder(string line, int cursor)
+        {
+            if (!AtEnd(line, cursor) || !(Chosen(line) || line == walked)) return null;
+            var m = Command.Match(line);
+            var path = m.Success ? Unquote(m.Groups[2].Value) : null;
+            // After a slash, letters narrow down what is in the folder.
+            if (string.IsNullOrEmpty(path) || path.IndexOfAny(Slashes, path.Length - 1) >= 0) return null;
+            var place = Target(line, false);
+            return place != null && Directory.Exists(place) ? place : null;
+        }
+
+        /// <summary>What the new terminal is told. The folder is only text, whatever it is called.</summary>
+        public static string GoTo(string place, bool windows) => windows
+            ? "cd -LiteralPath '" + CodeGeneration.EscapeSingleQuotedStringContent(place) + "'"
+            : "cd '" + place.Replace("'", "'\\''") + "'";
+
+        /// <summary>Opens a folder in a new terminal tab of Orca. `orca` is the full path of its command line tool.</summary>
+        public static bool OpenTab(string orca, string place, string workspace)
+        {
+            var args = new List<string> { "terminal", "create", "--json", "--focus", "--command", GoTo(place, OperatingSystem.IsWindows()) };
+            if (OperatingSystem.IsWindows()) args.AddRange(new[] { "--shell", "pwsh.exe" });
+            if (!string.IsNullOrEmpty(workspace)) args.AddRange(new[] { "--worktree", "id:" + workspace });
+            return Run(orca, args, 10000) != null;
+        }
+
         /// <summary>What follows `git switch` for every branch but the current one, the newest first. Null if Git fails.</summary>
         static List<string> ReadBranches(string git, string place)
         {
-            var start = new ProcessStartInfo(git) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, StandardOutputEncoding = Encoding.UTF8, WorkingDirectory = Path.GetDirectoryName(git) };
-            foreach (var a in new[] { "-C", place, "for-each-ref", "--sort=-committerdate", "--format=%(HEAD)%(refname) %(symref)", "refs/heads", "refs/remotes" }) start.ArgumentList.Add(a);
+            var output = Run(git, new[] { "-C", place, "for-each-ref", "--sort=-committerdate", "--format=%(HEAD)%(refname) %(symref)", "refs/heads", "refs/remotes" }, 3000);
+            return output == null ? null : ParseBranches(output);
+        }
+
+        /// <summary>What a program prints, or null if it fails or takes too long.</summary>
+        static string Run(string program, IEnumerable<string> args, int wait)
+        {
+            var start = new ProcessStartInfo(program) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, StandardOutputEncoding = Encoding.UTF8, WorkingDirectory = Path.GetDirectoryName(program) };
+            foreach (var a in args) start.ArgumentList.Add(a);
             foreach (var name in start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToList()) start.Environment.Remove(name);
             start.Environment["GIT_NO_LAZY_FETCH"] = "1";
             try
@@ -138,12 +171,12 @@ namespace ShellCompass
                 process.StandardInput.Close();
                 var output = process.StandardOutput.ReadToEndAsync();
                 var errors = process.StandardError.ReadToEndAsync();
-                if (!Task.WaitAll(new Task[] { output, errors }, 3000) || !process.WaitForExit(1000))
+                if (!Task.WaitAll(new Task[] { output, errors }, wait) || !process.WaitForExit(1000))
                 {
                     process.Kill();
                     return null;
                 }
-                return process.ExitCode == 0 ? ParseBranches(output.Result) : null;
+                return process.ExitCode == 0 ? output.Result : null;
             }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is InvalidOperationException || e is IOException || e is AggregateException) { return null; }
         }

@@ -5,6 +5,7 @@ import { browse, locate } from './browse'
 import { createFollower } from './follow'
 import { listBranches, readMarks, switchBranch } from './git'
 import { copyText, reveal } from './system'
+import { openTab } from './tab'
 
 const fileManager = process.platform === 'darwin' ? 'Finder' : 'Explorer'
 
@@ -42,6 +43,16 @@ export default function start(orca: OrcaWorkerApi): void {
   )
   panels.handle('where', async () => ({ place: await follower.current(), fileManager }))
   panels.handle('open', async ({ path }) => ({ failed: await openFile(path) }))
+  panels.handle('tab', async ({ path }) => {
+    try {
+      const screen = await host.call('workspace.readContext')
+      if (!screen?.workspaceId) throw new Error('No workspace is open')
+      await openTab(path, screen.workspaceId)
+      return { failed: null }
+    } catch (reason) {
+      return { failed: (reason as Error).message }
+    }
+  })
   panels.handle('show', async ({ path }) => ({ done: await reveal(path) }))
   panels.handle('copy', async ({ text }) => ({ done: await copyText(text) }))
 }

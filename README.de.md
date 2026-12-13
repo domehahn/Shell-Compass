@@ -36,6 +36,7 @@ Sidebar. Aus einem lokalen Ordner geht es mit `orca plugin dev load <Pfad>`.
 | Doppelklick, <kbd>Enter</kbd> | in den Ordner hinein, Datei öffnen |
 | <kbd>↓</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>←</kbd> | durch den Baum laufen |
 | <kbd>b</kbd> | auf einem Git-Repository: die anderen Branches anzeigen |
+| <kbd>n</kbd> | den gewählten Ordner in einem neuen Terminal-Tab öffnen |
 
 Git-Repositorys zeigen ihren aktuellen Branch. In der Branch-Liste wählen <kbd>↓</kbd> und <kbd>↑</kbd>, <kbd>Enter</kbd>
 wechselt. Nochmal <kbd>b</kbd> oder <kbd>Esc</kbd> schließt die Liste, und der Branch bleibt, wie er war. Würde der
@@ -77,6 +78,7 @@ Tippe `cd` und ein Leerzeichen, dann:
 | <kbd>→</kbd> | in den gewählten Ordner hinein, sein Inhalt erscheint |
 | <kbd>←</kbd> | wieder hinaus, auch über den Startordner hinaus |
 | <kbd>b</kbd> | bei einem gewählten Git-Repository: die anderen Branches anzeigen; nochmal: zurück zu den Ordnern |
+| <kbd>n</kbd> | bei einem gewählten Ordner, in Orca: ihn in einem neuen Tab öffnen; die Zeile bleibt stehen |
 | <kbd>Enter</kbd> | die Zeile ausführen, wie sie dasteht |
 
 Wählst du einen Branch, steht der ganze Befehl in der Zeile, etwa `cd app && git switch fix`. Ohne Auswahl wechselt
@@ -115,6 +117,7 @@ gilt das auch für das Plugin.
 - Es baut selbst keine Netzwerkverbindungen auf, hat keine npm-Abhängigkeiten und lädt keinen fremden Code nach.
 - Es startet nur Orcas CLI, Git und Systemprogramme über den vollen Pfad: unter Windows `explorer.exe` und
   `powershell.exe` (zum Kopieren), unter macOS `ps`, `lsof`, `pbcopy` und `open -R`.
+- Für <kbd>n</kbd> darf es Terminals öffnen. Es tippt dort nur `cd` und den Ordner, sicher in Anführungszeichen.
 - Bei der Suche nach Änderungen schaltet es Monitore, Hooks und Filter ab, die ein Repository in seinen eigenen
   Einstellungen nennt. Anschauen startet also keine fremden Programme. Ein Branch-Wechsel führt sie aus, genau wie
   `git switch` im Terminal.
@@ -128,6 +131,7 @@ gilt das auch für das Plugin.
 
 ## Grenzen
 
+- Unter Windows öffnet <kbd>n</kbd> immer PowerShell, egal welche Shell du als Standard eingestellt hast.
 - **Windows:** Der Prompt muss wie im Standard mit dem Pfad beginnen (`PS C:\dev>` oder `C:\dev>`). Mit Oh My Posh,
   Starship oder eigener `prompt`-Funktion folgt der Baum nicht. Git Bash, WSL und Netzwerkpfade werden nicht verfolgt.
 - **macOS:** zsh, bash, fish und andere Shells gehen mit jedem Prompt. PowerShell auf dem Mac folgt `cd` nicht. Eine
@@ -162,6 +166,7 @@ node tests/macos.mjs       # nur macOS
 | `src/system.ts` | Zwischenablage, Explorer und Finder |
 | `src/browse.ts` | Ordner lesen, Pfadregeln des Systems |
 | `src/git.ts` | Änderungen und Branches |
+| `src/tab.ts` | neuer Terminal-Tab |
 | `src/tree.ts`, `src/panel.ts` | Logik und Darstellung des Panels |
 | `src/worker.ts`, `src/protocol.ts` | Worker und die Nachrichten zum Panel |
 
