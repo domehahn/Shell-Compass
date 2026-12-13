@@ -25,8 +25,10 @@ PS C:\> cd dev
 - **Follows `cd`:** the panel shows the new folder about half a second later.
 - **Follows your tabs:** switch to another terminal or pane and the panel goes along.
 - **Follows Claude Code:** in a terminal that runs Claude Code, the panel shows the session's folder.
+- **Shows Git changes:** changed, new and conflicting files are coloured, and so are the folders around them.
+- **Switches branches:** <kbd>b</kbd> on a repository lists its branches.
 - **Stays out of the way:** browse freely; the panel moves only when the terminal or its folder changes.
-- **Suggests folders for `cd`:** pick the next folder with the arrow keys. Optional, see below.
+- **Walks the folder tree for `cd`:** pick folders with the arrow keys, level by level. Optional, see below.
 
 ## Install the panel
 
@@ -38,6 +40,29 @@ orca plugin install domehahn/Shell-Compass
 
 Orca lists the access the plugin asks for and prints the command that approves it. Then open **Shell Compass** in the
 right sidebar.
+
+## Use the panel
+
+| Key or click | Effect |
+| --- | --- |
+| Click | choose a row; a folder opens or closes in place |
+| Double click, <kbd>Enter</kbd> | go into a folder, open a file |
+| <kbd>↓</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>←</kbd> | walk through the tree |
+| <kbd>b</kbd> | on a Git repository: list the other branches |
+
+Git repositories show their current branch. In the branch list, <kbd>↓</kbd> and <kbd>↑</kbd> choose and
+<kbd>Enter</kbd> switches. <kbd>b</kbd> again or <kbd>Esc</kbd> closes the list, and the branch stays as it was. Git
+refuses to switch when that would overwrite your changes; the panel then shows its message.
+
+| Mark | Meaning |
+| --- | --- |
+| `M` | changed |
+| `A` `R` | added, renamed |
+| `U` | new, not known to Git yet |
+| `!` | conflict |
+| `•` | the folder contains changes |
+
+Folders whose name starts with a dot are grey. The panel looks for changes every few seconds.
 
 ## Turn on folder suggestions
 
@@ -57,8 +82,21 @@ Add-Content $PROFILE.CurrentUserAllHosts "`n. 'C:\path\to\Shell-Compass\shell\sh
 source ~/path/to/Shell-Compass/shell/shell-compass.zsh
 ```
 
-Type `cd` and a space. <kbd>↓</kbd> and <kbd>↑</kbd> choose, <kbd>Enter</kbd> goes there. To go deeper first, type
-`\` (PowerShell) or `/` (zsh) after a choice. What you type is never changed unless you choose something.
+Type `cd` and a space, then:
+
+| Key | Effect |
+| --- | --- |
+| <kbd>↓</kbd> <kbd>↑</kbd> | choose a folder |
+| <kbd>→</kbd> | go into the chosen folder and list what is in it |
+| <kbd>←</kbd> | go back out, also above the folder you started in |
+| <kbd>b</kbd> | with a Git repository chosen: list its other branches; again: back to the folders |
+| <kbd>Enter</kbd> | run the line as it stands |
+
+Choosing a branch puts the whole command in the line, such as `cd app && git switch fix`. Without a choice,
+<kbd>Enter</kbd> only goes to the folder and the branch stays as it is.
+
+You can keep typing at any point to narrow the list. Until you choose something, <kbd>←</kbd> and <kbd>→</kbd> move the
+cursor as always, and what you type is never changed.
 
 Good to know:
 
@@ -85,7 +123,9 @@ while the panel is hidden.
 The panel's worker runs with the rights of your user account. It
 
 - opens no network connections of its own and has no dependencies,
-- starts only Orca's command line tool and system programs, by their full path,
+- starts only Orca's command line tool, Git and system programs, by their full path,
+- turns off monitors, hooks and filters named in a repository's own settings when it looks for changes, so browsing a
+  repository does not run its programs. Switching a branch runs them, just as `git switch` in a terminal does,
 - shows files outside your workspaces in Explorer or Finder instead of opening them, so a double click never runs a
   program,
 - ignores network paths in terminal output, so text in a terminal cannot make it contact a server,

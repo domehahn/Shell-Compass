@@ -1,24 +1,31 @@
 // Suggests folders while `cd` is being typed. PowerShell asks for suggestions on every key press and
-// draws them; this only answers. It never changes the line and never runs anything.
+// draws them; this only answers. Step() works out the line for the Left and Right keys, ToggleBranches()
+// the one for `b`. Nothing here changes the line itself, and the only program started is Git, to list branches.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Management.Automation;
 using System.Management.Automation.Language;
 using System.Management.Automation.Subsystem.Prediction;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace ShellCompass
 {
     public sealed class CdPredictor : ICommandPredictor
     {
+        static readonly char[] Slashes = { '\\', '/' };
         const int MostSuggestions = 50;
         const int MostScanned = 5000;
 
         static readonly Regex Command = new Regex(@"^(\s*(?:cd|chdir|sl|pushd|Set-Location|Push-Location)\s+)(.*)$", RegexOptions.IgnoreCase | RegexOptions.Singleline);
         static readonly Regex Plain = new Regex(@"^[\w.\\/:~+][\w.\\/:~+\-]*$");
+
+        static readonly Regex PlainBranch = new Regex(@"^\w[\w./+\-]*$");
 
         /// <summary>The shell's folder; null outside the file system. The profile script keeps it current.</summary>
         public static volatile string Folder;
@@ -29,9 +36,167 @@ namespace ShellCompass
 
         public SuggestionPackage GetSuggestion(PredictionClient client, PredictionContext context, CancellationToken cancel)
         {
-            var found = Suggest(context.InputAst.Extent.Text, Folder);
+            var line = context.InputAst.Extent.Text;
+            var found = BranchLines(line) ?? Suggest(line, Folder);
+            shown = new Shown { Line = line, Found = found };
             // An empty package is an error for PowerShell; `default` means no suggestion.
             return found.Count == 0 ? default : new SuggestionPackage(found.Select(s => new PredictiveSuggestion(s)).ToList());
+        }
+
+        sealed class Shown { public string Line; public List<string> Found; }
+        /// <summary>The line last asked about and its answer. Choosing from the list does not ask again.</summary>
+        static volatile Shown shown;
+        static string walked;
+
+        /// <summary>
+        /// The line after Right (into the chosen folder) or Left (out to the folder above). Null while the
+        /// person is typing rather than choosing: then the keys move the cursor as always.
+        /// </summary>
+        public static string Step(string line, int cursor, bool into)
+        {
+            if (!AtEnd(line, cursor) || !(Chosen(line) || line == walked)) return null;
+            return walked = Walk(line, Folder, into);
+        }
+
+        static bool Chosen(string line)
+        {
+            var list = shown;
+            return list != null && line != list.Line && list.Found.Contains(line);
+        }
+
+        /// <summary>After a step into a quoted path, the cursor stands before the closing quote.</summary>
+        static bool AtEnd(string line, int cursor) => cursor == line.Length || (cursor == line.Length - 1 && line.EndsWith("'"));
+
+        /// <summary>`Line` is the cd command, `Asked` the line that stands for its branch list.</summary>
+        sealed class Branches { public string Line, Asked; public List<string> Lines; }
+        static volatile Branches branches;
+
+        /// <summary>
+        /// The line after `b`: with a Git repository chosen, one that lists its branches; from there, the
+        /// cd command again. Null when `b` is just a letter. `git` is the full path of Git, or null.
+        /// </summary>
+        public static string ToggleBranches(string line, int cursor, string git)
+        {
+            var open = branches;
+            if (open != null && cursor == line.Length && (line == open.Asked || open.Lines.Contains(line)))
+            {
+                branches = null;
+                return walked = open.Line;
+            }
+            var m = Command.Match(line);
+            if (!m.Success || !AtEnd(line, cursor)) return null;
+            var path = Unquote(m.Groups[2].Value);
+            // After a slash, letters narrow down what is in the folder.
+            if (string.IsNullOrEmpty(path) || path.IndexOfAny(Slashes, path.Length - 1) >= 0) return null;
+            var place = Target(line, false);
+            if (place == null || !(Directory.Exists(Path.Combine(place, ".git")) || File.Exists(Path.Combine(place, ".git")))) return null;
+            // A typed path may go on with a b; a chosen one is complete.
+            if (!Chosen(line) && line != walked && Path.GetDirectoryName(place) is string above
+                && Children(above).Any(n => n.StartsWith(Path.GetFileName(place) + "b", StringComparison.OrdinalIgnoreCase))) return null;
+
+            var names = git == null ? null : ReadBranches(git, place);
+            var lines = names == null ? new List<string> { line + "  # Git cannot list the branches" }
+                : names.Count == 0 ? new List<string> { line + "  # no other branches" }
+                : names.Select(n => line + " && git switch " + n).ToList();
+            // The space makes PowerShell ask again, and Enter still only goes to the folder.
+            branches = new Branches { Line = line, Asked = line + " ", Lines = lines };
+            return branches.Asked;
+        }
+
+        /// <summary>What to offer while the branch list is open; null when it is not. Other lines close it.</summary>
+        public static List<string> BranchLines(string line)
+        {
+            var open = branches;
+            if (open == null) return null;
+            if (!line.StartsWith(open.Asked, StringComparison.Ordinal))
+            {
+                branches = null;
+                return null;
+            }
+            var typed = line.Substring(open.Asked.Length);
+            return open.Lines.Where(l => l != line && l.IndexOf(typed, open.Line.Length, StringComparison.OrdinalIgnoreCase) >= 0).Take(MostSuggestions).ToList();
+        }
+
+        /// <summary>What follows `git switch` for every branch but the current one, the newest first. Null if Git fails.</summary>
+        static List<string> ReadBranches(string git, string place)
+        {
+            var start = new ProcessStartInfo(git) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, StandardOutputEncoding = Encoding.UTF8, WorkingDirectory = Path.GetDirectoryName(git) };
+            foreach (var a in new[] { "-C", place, "for-each-ref", "--sort=-committerdate", "--format=%(HEAD)%(refname) %(symref)", "refs/heads", "refs/remotes" }) start.ArgumentList.Add(a);
+            foreach (var name in start.Environment.Keys.Where(k => k.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToList()) start.Environment.Remove(name);
+            start.Environment["GIT_NO_LAZY_FETCH"] = "1";
+            try
+            {
+                using var process = Process.Start(start);
+                process.StandardInput.Close();
+                var output = process.StandardOutput.ReadToEndAsync();
+                var errors = process.StandardError.ReadToEndAsync();
+                if (!Task.WaitAll(new Task[] { output, errors }, 3000) || !process.WaitForExit(1000))
+                {
+                    process.Kill();
+                    return null;
+                }
+                return process.ExitCode == 0 ? ParseBranches(output.Result) : null;
+            }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is InvalidOperationException || e is IOException || e is AggregateException) { return null; }
+        }
+
+        public static List<string> ParseBranches(string output)
+        {
+            const string Local = "refs/heads/", Remote = "refs/remotes/";
+            // Each line: `*` or a space, the full name, a space, and for `origin/HEAD` the branch it points at.
+            var refs = output.Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.Length > 1).Select(l => (Current: l[0] == '*', Parts: l.Substring(1).Split(' '))).ToList();
+            var here = refs.Select(r => r.Parts[0]).Where(n => n.StartsWith(Local)).Select(n => n.Substring(Local.Length)).ToHashSet();
+            var found = new List<string>();
+            foreach (var (current, parts) in refs)
+            {
+                if (current || (parts.Length > 1 && parts[1] != "")) continue;
+                var remote = parts[0].StartsWith(Remote);
+                var name = parts[0].Substring(remote ? Remote.Length : Local.Length);
+                if (name.StartsWith("-") || name.Any(char.IsControl) || (remote && here.Contains(name.Substring(name.IndexOf('/') + 1)))) continue;
+                found.Add((remote ? "--track " : "") + (PlainBranch.IsMatch(name) ? name : "'" + CodeGeneration.EscapeSingleQuotedStringContent(name) + "'"));
+            }
+            return found;
+        }
+
+        /// <summary>The line one level further in or out; the same line when there is no such level.</summary>
+        public static string Walk(string line, string folder, bool into)
+        {
+            var m = Command.Match(line);
+            var path = m.Success ? Unquote(m.Groups[2].Value) : null;
+            if (path == null) return line;
+            var cut = path.LastIndexOfAny(Slashes) + 1;
+            var slash = cut > 0 ? path[cut - 1] : Path.DirectorySeparatorChar;
+            if (into) return cut == path.Length ? line : m.Groups[1].Value + Quote(path + slash);
+
+            // The list shows what is in `level`; Left shows what is in the folder above it.
+            var level = path.Substring(0, cut);
+            var place = level == "" ? folder : Resolve(level, folder);
+            if (place == null || Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(place)) is not string above) return line;
+            var inner = level.TrimEnd(Slashes);
+            var name = inner.Substring(inner.LastIndexOfAny(Slashes) + 1);
+            if (name == "" || name == ".") level = ".." + slash;
+            else if (name == "..") level += ".." + slash;
+            else if (name == "~") level = Path.EndsInDirectorySeparator(above) ? above : above + slash;
+            else level = inner.Substring(0, inner.Length - name.Length);
+            return m.Groups[1].Value + (level == "" ? "" : Quote(level));
+        }
+
+        /// <summary>Where the folder that Left came out of stands in the new list, from 1; 0 if it is not there.</summary>
+        public static int Position(string before, string after)
+        {
+            string from = Target(before, true), to = Target(after, true);
+            if (from == null || to == null) return 0;
+            return Suggest(after, Folder).FindIndex(s => string.Equals(Target(s, false), from, StringComparison.OrdinalIgnoreCase)) + 1;
+        }
+
+        static string Target(string line, bool level)
+        {
+            var m = Command.Match(line);
+            var path = m.Success ? Unquote(m.Groups[2].Value) : null;
+            if (path == null) return null;
+            if (level) path = path.Substring(0, path.LastIndexOfAny(Slashes) + 1);
+            var place = path == "" ? Folder : Resolve(path, Folder);
+            return place == null ? null : Path.TrimEndingDirectorySeparator(Path.GetFullPath(place));
         }
 
         public static List<string> Suggest(string line, string folder)
@@ -42,7 +207,7 @@ namespace ShellCompass
             var typed = Unquote(m.Groups[2].Value);
             if (typed == null) return none;
 
-            var cut = typed.LastIndexOfAny(new[] { '\\', '/' }) + 1;
+            var cut = typed.LastIndexOfAny(Slashes) + 1;
             var parent = typed.Substring(0, cut);
             var start = typed.Substring(cut);
             if (start == "~" || start == "." || start == "..") return none;
@@ -65,8 +230,12 @@ namespace ShellCompass
             if (text == "") return "";
             if (text[0] == '\'' || text[0] == '"')
             {
+                var quote = text[0];
                 var body = text.Substring(1);
-                return body.IndexOf(text[0]) >= 0 || (text[0] == '"' && body.IndexOfAny(new[] { '$', '`' }) >= 0) ? null : body;
+                if (body.Length > 1 && body[body.Length - 1] == quote) body = body.Substring(0, body.Length - 1);
+                if (quote == '"') return body.IndexOfAny(new[] { '"', '$', '`' }) >= 0 ? null : body;
+                body = body.Replace("''", "\0");
+                return body.IndexOf('\'') >= 0 ? null : WildcardPattern.Unescape(body.Replace('\0', '\''));
             }
             return text[0] == '-' || text.IndexOfAny(" \t\r\n$;|&(){}<>@#,`'\"*?[]".ToCharArray()) >= 0 ? null : text;
         }

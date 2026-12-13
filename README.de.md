@@ -28,6 +28,29 @@ orca plugin install domehahn/Shell-Compass
 Orca listet die verlangten Rechte auf und nennt den Befehl zur Freigabe. Danach steht **Shell Compass** in der rechten
 Sidebar. Aus einem lokalen Ordner geht es mit `orca plugin dev load <Pfad>`.
 
+## Das Panel bedienen
+
+| Taste oder Klick | Wirkung |
+| --- | --- |
+| Klick | Zeile wählen; ein Ordner klappt auf oder zu |
+| Doppelklick, <kbd>Enter</kbd> | in den Ordner hinein, Datei öffnen |
+| <kbd>↓</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>←</kbd> | durch den Baum laufen |
+| <kbd>b</kbd> | auf einem Git-Repository: die anderen Branches anzeigen |
+
+Git-Repositorys zeigen ihren aktuellen Branch. In der Branch-Liste wählen <kbd>↓</kbd> und <kbd>↑</kbd>, <kbd>Enter</kbd>
+wechselt. Nochmal <kbd>b</kbd> oder <kbd>Esc</kbd> schließt die Liste, und der Branch bleibt, wie er war. Würde der
+Wechsel deine Änderungen überschreiben, lehnt Git ihn ab, und das Panel zeigt die Meldung.
+
+| Zeichen | Bedeutung |
+| --- | --- |
+| `M` | geändert |
+| `A` `R` | hinzugefügt, umbenannt |
+| `U` | neu, Git noch unbekannt |
+| `!` | Konflikt |
+| `•` | der Ordner enthält Änderungen |
+
+Ordner, deren Name mit einem Punkt beginnt, sind grau. Das Panel sucht alle paar Sekunden nach Änderungen.
+
 ## Ordnervorschläge bei `cd` einschalten
 
 Ein Plugin kann nicht ins Terminal zeichnen, deshalb zeigt die Shell diese Liste selbst. Klone das Repository und
@@ -46,8 +69,21 @@ Add-Content $PROFILE.CurrentUserAllHosts "`n. 'C:\Pfad\zu\Shell-Compass\shell\sh
 source ~/Pfad/zu/Shell-Compass/shell/shell-compass.zsh
 ```
 
-Tippe `cd` und ein Leerzeichen. <kbd>↓</kbd> und <kbd>↑</kbd> wählen, <kbd>Enter</kbd> wechselt. Für die nächste Ebene
-tippst du nach der Auswahl `\` (PowerShell) oder `/` (zsh). Solange du nichts auswählst, bleibt deine Eingabe unverändert.
+Tippe `cd` und ein Leerzeichen, dann:
+
+| Taste | Wirkung |
+| --- | --- |
+| <kbd>↓</kbd> <kbd>↑</kbd> | Ordner wählen |
+| <kbd>→</kbd> | in den gewählten Ordner hinein, sein Inhalt erscheint |
+| <kbd>←</kbd> | wieder hinaus, auch über den Startordner hinaus |
+| <kbd>b</kbd> | bei einem gewählten Git-Repository: die anderen Branches anzeigen; nochmal: zurück zu den Ordnern |
+| <kbd>Enter</kbd> | die Zeile ausführen, wie sie dasteht |
+
+Wählst du einen Branch, steht der ganze Befehl in der Zeile, etwa `cd app && git switch fix`. Ohne Auswahl wechselt
+<kbd>Enter</kbd> nur den Ordner, und der Branch bleibt, wie er ist.
+
+Du kannst jederzeit weitertippen, um die Liste einzugrenzen. Solange du nichts ausgewählt hast, bewegen <kbd>←</kbd> und
+<kbd>→</kbd> wie immer den Cursor, und deine Eingabe bleibt unverändert.
 
 - In PowerShell ersetzt die Liste die grauen Vorschläge aus dem Verlauf. Mit `-WithHistory` am Ende der Zeile siehst du
   beides, dann aber bei jedem Befehl.
@@ -77,15 +113,18 @@ Das Plugin läuft als `trusted-worker`, also mit allen Rechten deines Benutzerko
 gilt das auch für das Plugin.
 
 - Es baut selbst keine Netzwerkverbindungen auf, hat keine npm-Abhängigkeiten und lädt keinen fremden Code nach.
-- Es startet nur Orcas CLI und Systemprogramme über den vollen Pfad: unter Windows `explorer.exe` und
+- Es startet nur Orcas CLI, Git und Systemprogramme über den vollen Pfad: unter Windows `explorer.exe` und
   `powershell.exe` (zum Kopieren), unter macOS `ps`, `lsof`, `pbcopy` und `open -R`.
+- Bei der Suche nach Änderungen schaltet es Monitore, Hooks und Filter ab, die ein Repository in seinen eigenen
+  Einstellungen nennt. Anschauen startet also keine fremden Programme. Ein Branch-Wechsel führt sie aus, genau wie
+  `git switch` im Terminal.
 - Unter macOS kompiliert es nichts, braucht keine Bedienungshilfen und liest keine Umgebungsvariablen anderer Prozesse.
 - Dateien außerhalb eines Workspace zeigt es im Explorer oder Finder, statt sie zu öffnen. Ein Doppelklick startet also
   nie eine `.exe`, `.ps1` oder `.command`.
 - Unter Windows übernimmt es aus der Terminalausgabe nur Laufwerkspfade. Ein eingeschleuster Prompt wie
   `PS \\server\freigabe>` löst keine Verbindung (und keine Windows-Anmeldung) zu diesem Server aus.
 - Es liest Terminalausgaben (Windows) und Claude-Transkripte, speichert oder versendet davon aber nichts. Gespeichert
-  werden der zuletzt gezeigte Ordner und die Anzeige-Einstellung.
+  werden pro Workspace der zuletzt gezeigte Ordner mit den aufgeklappten Ordnern und die Anzeige-Einstellung.
 
 ## Grenzen
 
@@ -122,7 +161,9 @@ node tests/macos.mjs       # nur macOS
 | `tests/` | Tests gegen echte Shells |
 | `src/system.ts` | Zwischenablage, Explorer und Finder |
 | `src/browse.ts` | Ordner lesen, Pfadregeln des Systems |
-| `src/worker.ts`, `src/panel.tsx`, `src/protocol.ts` | Worker, Panel und die Nachrichten dazwischen |
+| `src/git.ts` | Änderungen und Branches |
+| `src/tree.ts`, `src/panel.ts` | Logik und Darstellung des Panels |
+| `src/worker.ts`, `src/protocol.ts` | Worker und die Nachrichten zum Panel |
 
 ## Lizenz und Herkunft
 

@@ -3,8 +3,8 @@
   "id": "shell-compass",
   "name": "Shell Compass",
   "license": "MIT",
-  "version": "0.5.0",
-  "description": "Shows the folder of the terminal in front and moves along with cd. Windows and macOS.",
+  "version": "0.6.0",
+  "description": "Shows the folder of the terminal in front, its Git changes and branches, and moves along with cd. Windows and macOS.",
   "repository": "https://github.com/domehahn/Shell-Compass",
   "homepage": "https://github.com/domehahn/Shell-Compass",
   "engines": {
@@ -19,8 +19,8 @@
         "id": "shell-compass",
         "title": "Shell Compass",
         "icon": "folder",
-        "entry": "src/panel.tsx",
-        "ui": "components"
+        "entry": "src/panel.ts",
+        "ui": "html"
       }
     ]
   },

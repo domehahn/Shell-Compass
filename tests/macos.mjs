@@ -2,7 +2,7 @@
 // Orca itself is not there, so its two answers (terminal list, process ids) are stood in for.
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, realpathSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,6 +13,8 @@ registerHooks({
   resolve: (name, context, next) => next(/^\.{1,2}\/[\w/-]+$/.test(name) ? `${name}.ts` : name, context)
 })
 const { createProcessFolders, system } = await import('../src/mac.ts')
+const { branchOf } = await import('../src/browse.ts')
+const { listBranches, readMarks, switchBranch } = await import('../src/git.ts')
 const { copyText } = await import('../src/system.ts')
 
 const top = realpathSync(mkdtempSync(join(tmpdir(), 'compass-')))
@@ -38,6 +40,17 @@ try {
   assert.equal(await copyText(there), true)
   assert.equal(execFileSync('/usr/bin/pbpaste', { encoding: 'utf8', env: { LC_ALL: 'en_US.UTF-8' } }), there)
   console.log('ok: copies paths')
+
+  const git = (...args) => execFileSync('git', ['-C', top, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args])
+  git('init', '-q', '-b', 'main')
+  git('commit', '-q', '--allow-empty', '-m', 'one')
+  git('branch', 'other')
+  writeFileSync(join(there, 'new'), '')
+  assert.deepEqual((await readMarks([top, there])).items, { [there]: 'untracked' })
+  assert.deepEqual(await listBranches(top), ['other'])
+  await switchBranch(top, 'other')
+  assert.equal(await branchOf(top), 'other')
+  console.log('ok: shows changes and switches branches')
 } finally {
   terminal.kill()
 }

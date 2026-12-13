@@ -1,5 +1,5 @@
 // Reads folders for the panel and knows the path rules of the system it runs on.
-import { lstat, readdir, stat } from 'node:fs/promises'
+import { lstat, readdir, readFile, stat } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import type { Item, Listing } from './protocol'
@@ -22,6 +22,25 @@ export function toPath(typed: string): string {
   return path.resolve(text)
 }
 
+/** The branch of the repository whose top is `folder`. Undefined if it is none. */
+export async function branchOf(folder: string): Promise<string | undefined> {
+  let at = path.join(folder, '.git')
+  const info = await stat(at).catch(() => null)
+  if (!info) return
+  try {
+    if (info.isFile()) {
+      // A worktree or submodule: the file names the real place. Network places are left alone.
+      const place = /^gitdir: (.+?)\r?\n?$/.exec(await readFile(at, 'utf8'))?.[1]
+      if (!place || /^[\\/]{2}/.test(place)) return
+      at = path.resolve(folder, place)
+    }
+    const head = (await readFile(path.join(at, 'HEAD'), 'utf8')).trim()
+    return /^ref: refs\/heads\/(.+)$/.exec(head)?.[1] ?? head.slice(0, 7)
+  } catch {
+    return
+  }
+}
+
 export async function browse(typed: string, dotfiles: boolean): Promise<{ listing: Listing; target: string | null }> {
   const asked = toPath(typed)
   const isFolder = (await stat(asked)).isDirectory()
@@ -36,13 +55,22 @@ export async function browse(typed: string, dotfiles: boolean): Promise<{ listin
     items.push({ path: full, name: entry.name, folder: isDir })
   }
   items.sort((x, y) => Number(y.folder) - Number(x.folder) || byName.compare(x.name, y.name))
+  const shown = items.slice(0, LIMIT)
+  const [branch] = await Promise.all([
+    branchOf(folder),
+    ...shown.map(async (item) => {
+      const branch = item.folder ? await branchOf(item.path) : undefined
+      if (branch) item.branch = branch
+    })
+  ])
   const above = path.dirname(folder)
   return {
     listing: {
       path: folder,
       name: path.basename(folder) || folder,
       above: above === folder ? null : above,
-      items: items.slice(0, LIMIT),
+      ...(branch ? { branch } : {}),
+      items: shown,
       omitted: Math.max(items.length - LIMIT, 0)
     },
     target: isFolder ? null : asked

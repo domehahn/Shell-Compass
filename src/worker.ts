@@ -3,6 +3,7 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import './protocol'
 import { browse, locate } from './browse'
 import { createFollower } from './follow'
+import { listBranches, readMarks, switchBranch } from './git'
 import { copyText, reveal } from './system'
 
 const fileManager = process.platform === 'darwin' ? 'Finder' : 'Explorer'
@@ -26,6 +27,19 @@ export default function start(orca: OrcaWorkerApi): void {
   }
 
   panels.handle('browse', ({ path, dotfiles }) => browse(path, dotfiles))
+  panels.handle('marks', ({ folders }) => readMarks(folders))
+  panels.handle('branches', ({ path }) =>
+    listBranches(path).then(
+      (names) => ({ names, failed: null }),
+      (reason: Error) => ({ names: [], failed: reason.message })
+    )
+  )
+  panels.handle('switch', ({ path, branch }) =>
+    switchBranch(path, branch).then(
+      () => ({ failed: null }),
+      (reason: Error) => ({ failed: reason.message })
+    )
+  )
   panels.handle('where', async () => ({ place: await follower.current(), fileManager }))
   panels.handle('open', async ({ path }) => ({ failed: await openFile(path) }))
   panels.handle('show', async ({ path }) => ({ done: await reveal(path) }))

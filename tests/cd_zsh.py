@@ -1,15 +1,18 @@
 """Types into a real zsh and checks the folder list. Set ZSH_ROOT to use an unpacked zsh."""
-import fcntl, os, pty, re, select, shutil, signal, struct, sys, tempfile, termios, time
+import fcntl, os, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, '..', 'shell', 'shell-compass.zsh')
 ROOT = os.environ.get('ZSH_ROOT')
 NAMES = ['src', 'Scripts', 'my app', 'a[b]', "it's", '$(touch pwned)', '-x', 'über', 'many']
-UP, DOWN, ENTER, CLEAR = '\x1b[A', '\x1b[B', '\r', '\x15'
+UP, DOWN, RIGHT, LEFT, ENTER, CLEAR = '\x1b[A', '\x1b[B', '\x1b[C', '\x1b[D', '\r', '\x15'
 
 top = os.path.realpath(tempfile.mkdtemp())
 for name in NAMES + ['.git', 'zz\x1b[31m', 'src/deep er'] + ['many/n%02d' % i for i in range(14)]:
     os.makedirs(os.path.join(top, name), exist_ok=True)
+repo = os.path.join(top, 'my app')
+for args in ('init -q -b main', '-c user.name=t -c user.email=t@example.com commit -q --allow-empty -m x', 'branch two', "branch it's", 'update-ref refs/remotes/o/far HEAD', 'update-ref refs/remotes/o/two HEAD', 'config remote.o.fetch +refs/heads/*:refs/remotes/o/*', 'config remote.o.url .'):
+    subprocess.run(['git', '-C', repo] + args.split(), check=True)
 config = tempfile.mkdtemp()
 with open(config + '/.zshrc', 'w') as rc:
     if ROOT:
@@ -93,6 +96,52 @@ try:
     got = folder()
     check('scrolls', got == 'many/n11', got)
     back()
+
+    send('cd sr', DOWN, RIGHT, DOWN, ENTER)
+    got = folder()
+    check('Right goes in', got == 'src/deep er', got)
+    back()
+    send('cd sr', DOWN, RIGHT, DOWN, RIGHT, LEFT, LEFT, ENTER)
+    got = folder()
+    check('Left goes out and marks the folder left', got == 'src', got)
+    back()
+    send('cd my', DOWN, RIGHT, LEFT, LEFT, LEFT, ENTER)
+    got = folder()
+    check('Left goes above the start', got == '..', got)
+    back()
+    send('cd ~/sr', DOWN, LEFT, ENTER)
+    got = folder()
+    check('Left goes above ~', got == '.', got)
+    back()
+    send('cd sc', LEFT, LEFT, RIGHT, RIGHT, LEFT, 'r', ENTER)
+    got = folder()
+    check('while typing, the keys move the cursor', got == 'src', got)
+    back()
+
+    def branch():
+        return open(repo + '/.git/HEAD').read().strip().replace('ref: refs/heads/', '')
+    shown = send('cd my', DOWN, 'b')
+    check('b lists the other branches', all(n in shown for n in ('two', "it's", 'o/far')) and 'main' not in shown and 'o/two' not in shown, shown)
+    send(ENTER)
+    got = folder(), branch()
+    check('Enter without a choice only goes there', got == ('my app', 'main'), got)
+    back()
+    send('cd my', DOWN, 'b', DOWN, DOWN, 'b', ENTER)
+    got = folder(), branch()
+    check('b again leaves the branch alone', got == ('my app', 'main'), got)
+    back()
+    seen = set()
+    for i in (1, 2, 3):
+        subprocess.run(['git', '-C', repo, 'checkout', '-q', 'main'])
+        send('cd my', DOWN, 'b', *[DOWN] * i, ENTER)
+        seen.add(branch())
+        back()
+    check('Enter switches', seen == {'two', "it's", 'far'}, seen)
+    shown = send('cd sc', DOWN, 'b')
+    check('b is a letter elsewhere', 'Scriptsb' in shown or shown.strip() == 'b', shown)
+    send(CLEAR, 'echo bob', ENTER)
+    shown = send('echo other', ENTER, '\x12', 'bob', ENTER)
+    check('b works in the history search', 'bob' in shown and 'other' not in shown, shown)
 
     send('cd src', ENTER)
     got = folder()

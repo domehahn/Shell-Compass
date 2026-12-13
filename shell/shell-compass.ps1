@@ -1,6 +1,7 @@
 # Shows the folders you can go to as a list while you type `cd `. Load it from your PowerShell profile:
 #   . 'C:\path\to\Shell-Compass\shell\shell-compass.ps1'
-# Down and Up choose, Enter goes there, Escape clears the line. F2 switches between list and inline view.
+# Down and Up choose, then Right goes into the chosen folder and Left out of it. Enter goes there,
+# Escape drops the choice. With a Git repository chosen, b lists its branches. F2 switches between list and inline view.
 # -WithHistory also lists earlier commands, for every command you type.
 param([switch]$WithHistory)
 
@@ -35,6 +36,45 @@ if (-not (Get-Module PSReadLine) -or [Console]::IsInputRedirected -or [Console]:
             $follow = [EventHandler[Management.Automation.LocationChangedEventArgs]] {
                 param($from, $change)
                 [ShellCompass.CdPredictor]::Folder = if ($change.NewPath.Provider.Name -eq 'FileSystem') { $change.NewPath.ProviderPath }
+            }
+            # Only keys that still do what they do by default are taken over.
+            foreach ($key in @{ Key = 'RightArrow'; Default = 'ForwardChar' }, @{ Key = 'LeftArrow'; Default = 'BackwardChar' }) {
+                $bound = Get-PSReadLineKeyHandler -Chord $key.Key | Select-Object -First 1
+                if ($bound -and $bound.Function -ne $key.Default) { continue }
+                Set-PSReadLineKeyHandler -Chord $key.Key -BriefDescription "ShellCompass$($key.Key)" -Description 'Walks through folders after choosing one for cd; otherwise moves the cursor.' -ScriptBlock {
+                    param($pressed, $count)
+                    $right = $pressed.Key -eq 'RightArrow'
+                    $line = $null; $cursor = 0
+                    [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
+                    $next = [ShellCompass.CdPredictor]::Step($line, $cursor, $right)
+                    if ($null -eq $next) {
+                        if ($right) { [Microsoft.PowerShell.PSConsoleReadLine]::ForwardChar($pressed, $count) }
+                        else { [Microsoft.PowerShell.PSConsoleReadLine]::BackwardChar($pressed, $count) }
+                    } elseif ($next -cne $line) {
+                        [Microsoft.PowerShell.PSConsoleReadLine]::Replace(0, $line.Length, $next)
+                        # Typing on should continue the path, not follow its closing quote.
+                        if ($next.EndsWith("'")) { [Microsoft.PowerShell.PSConsoleReadLine]::SetCursorPosition($next.Length - 1) }
+                        if (-not $right) {
+                            # Mark the folder just left, so Right goes back in.
+                            for ($i = [ShellCompass.CdPredictor]::Position($line, $next); $i -gt 0; $i--) { [Microsoft.PowerShell.PSConsoleReadLine]::NextSuggestion() }
+                        }
+                    }
+                }
+            }
+            $bound = Get-PSReadLineKeyHandler -Chord b | Select-Object -First 1
+            if (-not $bound -or $bound.Function -eq 'SelfInsert') {
+                Set-PSReadLineKeyHandler -Chord b -BriefDescription ShellCompassBranches -Description 'Lists the branches of the Git repository chosen for cd; otherwise types a b.' -ScriptBlock {
+                    param($pressed, $count)
+                    $line = $null; $cursor = 0
+                    [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
+                    $next = $null
+                    if ($line -match '^\s*(cd|chdir|sl|pushd|Set-Location|Push-Location)\s') {
+                        $git = Get-Command git -CommandType Application -TotalCount 1 -ErrorAction Ignore
+                        $next = [ShellCompass.CdPredictor]::ToggleBranches($line, $cursor, $git.Source)
+                    }
+                    if ($null -eq $next) { [Microsoft.PowerShell.PSConsoleReadLine]::SelfInsert($pressed, $count) }
+                    else { [Microsoft.PowerShell.PSConsoleReadLine]::Replace(0, $line.Length, $next) }
+                }
             }
             $commands = $ExecutionContext.SessionState.InvokeCommand
             $commands.LocationChangedAction = [Delegate]::Combine($commands.LocationChangedAction, $follow)
