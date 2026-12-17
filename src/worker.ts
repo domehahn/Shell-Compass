@@ -6,6 +6,7 @@ import { createFollower } from './follow'
 import { listBranches, readMarks, readTracking, switchBranch } from './git'
 import { copyText, reveal } from './system'
 import { openTab } from './tab'
+import { detectShells, manageShell } from './shell-setup'
 
 const fileManager = process.platform === 'darwin' ? 'Finder' : 'Explorer'
 
@@ -26,6 +27,15 @@ export default function start(orca: OrcaWorkerApi): void {
       (reason: Error) => reason.message
     )
   }
+
+  // Resolve only host-selected profiles; never accept an arbitrary path from the panel.
+  panels.handle('shellStatus', () => ({ shells: detectShells().map(target => manageShell(target, 'status')) }))
+  panels.handle('shellConfigure', ({ shell, enabled }) => {
+    if (typeof enabled !== 'boolean') throw new Error('Invalid setup action')
+    const target = detectShells().find(item => item.shell === shell)
+    if (!target) throw new Error('Shell not available on this host')
+    return manageShell(target, enabled ? 'enable' : 'disable')
+  })
 
   panels.handle('browse', ({ path, dotfiles }) => browse(path, dotfiles))
   panels.handle('marks', ({ folders }) => readMarks(folders))

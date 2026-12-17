@@ -54,7 +54,7 @@ When a new version needs more access, Orca first prints a command to approve it.
 keeps running. If you load the plugin from a local folder with `orca plugin dev load`, the panel stops instead and no
 longer follows your terminal until you approve.
 
-The folder suggestions for `cd` are updated separately: run `git pull` in your clone, then open a new terminal.
+Managed shell suggestions update when you next open the panel after an approved plugin update. Manually sourced copies are still your responsibility.
 
 ## Use the panel
 
@@ -86,8 +86,11 @@ Folders whose name starts with a dot are grey. The panel looks for changes every
 
 ## Turn on folder suggestions
 
-A plugin cannot draw inside a terminal, so the shell shows this list itself. Clone this repository and add one line to
-your shell profile. It then works in every terminal, not only in Orca.
+A plugin cannot draw inside a terminal, so the shell shows this list itself. No clone is required. Open **Shell Compass → Shell suggestions**, review the displayed profile, then click **Enable in profile** for your shell. Open a new terminal. It works outside Orca too. No files are downloaded: the approved plugin bundles the scripts. The panel detects zsh on macOS and standard installations of PowerShell 7 / Windows PowerShell 5.1 on Windows. A custom ZDOTDIR must be visible to the Orca host; nonstandard PowerShell installs can use the manual instructions below.
+
+To remove it, close terminals using it, click **Remove from profile**, then remove the Orca plugin. Removing the plugin alone does not remove the integration. Modified profile blocks or bundles are not overwritten. If the panel reports a conflict, inspect the displayed profile and `~/.shell-compass-orca`. Existing UTF-8 profiles are supported; other encodings must be handled manually.
+
+Manual setup (optional, for developers with a local copy):
 
 **PowerShell 7.2 or newer**: run this once with your own path, then open a new terminal:
 
@@ -172,6 +175,8 @@ Suggested folder names are quoted, so a folder called `$(something)` is only eve
 ```sh
 orca plugin validate .
 orca plugin test .                      # panel and worker
+node tests/shell-assets.mjs              # bundled scripts match sources
+node --test tests/shell-setup.test.mjs    # profile lifecycle
 pwsh -NoProfile -File tests/cd-predictor.ps1
 python3 tests/cd_zsh.py                 # needs zsh
 node tests/macos.mjs                    # macOS only

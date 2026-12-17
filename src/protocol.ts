@@ -34,8 +34,12 @@ export type Tracking = { upstream: string; ahead: number; behind: number; gone: 
 /** `items`: marks by path. `inside`: folders whose whole contents have the same mark. */
 export type Marks = { items: Record<string, Mark>; inside: Record<string, Mark> }
 
+import type { ShellKind, ShellStatus } from './shell-setup'
+
 declare module 'orca' {
   interface PluginRequests {
+    shellStatus: { output: { shells: ShellStatus[] } }
+    shellConfigure: { input: { shell: ShellKind; enabled: boolean }; output: ShellStatus }
     /** Lists a folder. Given a file, lists the folder around it and names the file in `target`. */
     browse: { input: { path: string; dotfiles: boolean }; output: { listing: Listing; target: string | null } }
     /** What Git says about the rows of these folders. The first one is the root of the tree. */

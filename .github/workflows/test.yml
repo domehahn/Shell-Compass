@@ -21,6 +21,21 @@ jobs:
       - shell: pwsh
         run: ./tests/cd-predictor.ps1
 
+  shell-setup:
+    name: Managed shell setup (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node tests/shell-assets.mjs
+      - run: node --test tests/shell-setup.test.mjs
+
   macos:
     name: macOS folder detection and zsh suggestions
     runs-on: macos-latest

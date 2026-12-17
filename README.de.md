@@ -75,6 +75,8 @@ Ordner, deren Name mit einem Punkt beginnt, sind grau. Das Panel sucht alle paar
 
 ## Ordnervorschläge bei `cd` einschalten
 
+**Ohne Git Clone:** Öffne im Shell-Compass-Panel **Shell suggestions**, prüfe den angezeigten Profilpfad und wähle **Enable in profile**. Ein neues Terminal lädt die Vorschläge. Die Skripte sind Bestandteil des freigegebenen Plugins; es gibt keinen zusätzlichen Download. Bei einem Plugin-Update wird die bestehende, unveränderte Integration beim nächsten Öffnen des Panels aktualisiert. Vor dem Entfernen des Plugins bitte die betroffenen Terminals schließen und **Remove from profile** wählen. Orcas Deinstallation entfernt externe Profileinträge nicht automatisch. Bei Konflikten werden bearbeitete Profile oder Dateien nicht überschrieben. Die nachfolgenden manuellen Schritte sind nur eine Alternative.
+
 Ein Plugin kann nicht ins Terminal zeichnen, deshalb zeigt die Shell diese Liste selbst. Klone das Repository und
 ergänze eine Zeile in deinem Shell-Profil. Die Vorschläge gelten dann in jedem Terminal, nicht nur in Orca.
 

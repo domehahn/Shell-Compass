@@ -4,7 +4,7 @@ import type { Listing, Mark, Marks, Place, Tracking } from './protocol'
 
 const MOST_ROWS = 3000
 
-export type Ask = <K extends 'browse' | 'marks' | 'branches' | 'tracking' | 'switch' | 'tab' | 'where' | 'open' | 'show' | 'copy'>(
+export type Ask = <K extends 'browse' | 'marks' | 'branches' | 'tracking' | 'switch' | 'tab' | 'where' | 'open' | 'show' | 'copy' | 'shellStatus' | 'shellConfigure'>(
   name: K,
   ...input: PluginRequests[K] extends { input: infer I } ? [I] : []
 ) => Promise<PluginRequests[K]['output']>
