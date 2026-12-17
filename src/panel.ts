@@ -1,6 +1,7 @@
 // The sidebar panel: an address line, a filter and the tree. Orca's own Tree cannot colour single rows.
 import './protocol'
 import type { Mark } from './protocol'
+import type { ShellStatus } from './shell-setup'
 import { branchHint, branchLabel, createTree, type Ask, type Row, type Saved } from './tree'
 
 const LOOK_AGAIN = 4000
@@ -28,6 +29,10 @@ body { display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow: 
 .bar button:disabled { opacity: .4; }
 .bar span { min-width: 0; margin-left: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #name { font-weight: 500; }
+#shell-setup { flex: none; max-height: 36%; overflow: auto; border: 1px solid var(--orca-border); border-radius: 6px; padding: 5px 8px; }
+#shell-setup summary { cursor: pointer; }
+#shell-setup p { margin: 4px 0; overflow-wrap: anywhere; font-size: 11px; }
+#shell-setup button { margin: 3px 4px 4px 0; font: inherit; color: inherit; background: var(--orca-muted); border: 1px solid var(--orca-border); border-radius: 4px; padding: 3px 6px; cursor: pointer; }
 #where { font-size: 11px; color: var(--quiet); }
 input { flex: none; width: 100%; height: 28px; padding: 0 8px; border: 1px solid var(--orca-input); border-radius: 6px; font: inherit; color: inherit; background: none; }
 input::placeholder { color: var(--quiet); }
@@ -124,6 +129,39 @@ async function open(): Promise<void> {
   filter.setAttribute('aria-label', 'Filter')
   const list = make('div', { id: 'tree', tabIndex: 0 })
   list.setAttribute('role', 'tree')
+
+  const setupSummary = make('summary', {}, 'Shell suggestions — loading…')
+  const setupRows = make('div')
+  const setup = make('details', { id: 'shell-setup' }, setupSummary,
+    make('p', {}, 'Optional: install cd suggestions into your user shell profile. Applies to new terminals, including outside Orca. Approved plugin updates refresh managed files when this panel opens. Remove here before uninstalling Orca’s plugin.'),
+    setupRows)
+  let shells: ShellStatus[] = []
+  let setupBusy = false
+  function renderSetup(): void {
+    setupSummary.textContent = 'Shell suggestions — ' + (shells.length ? shells.map(s => s.label + ': ' + s.state).join(', ') : 'not available')
+    setupRows.replaceChildren()
+    for (const s of shells) {
+      const install = make('button', { type: 'button', textContent: 'Enable in profile', disabled: setupBusy || s.state !== 'off' })
+      const remove = make('button', { type: 'button', textContent: 'Remove from profile', disabled: setupBusy || s.state === 'off' })
+      const change = async (enabled: boolean) => {
+        setupBusy = true
+        renderSetup()
+        try {
+          const next = await ask('shellConfigure', { shell: s.shell, profile: s.profile, enabled })
+          shells = shells.map(item => item.shell === s.shell ? next : item)
+        } catch (error) {
+          shells = shells.map(item => item.shell === s.shell ? { ...item, message: String(error) } : item)
+        } finally { setupBusy = false; renderSetup() }
+      }
+      install.onclick = () => void change(true)
+      remove.onclick = () => void change(false)
+      setupRows.append(make('p', {}, s.label + ' — ' + s.profile), make('p', {}, s.message), install, remove)
+    }
+  }
+  void ask('shellStatus').then(result => { shells = result.shells; setup.open = shells.some(s => s.state !== 'on'); renderSetup() }, error => {
+    setupSummary.textContent = 'Shell suggestions — setup unavailable'
+    setupRows.textContent = String(error)
+  })
 
   const lines = new Map<string, HTMLElement>()
   let shownRoot = ''
@@ -222,7 +260,7 @@ async function open(): Promise<void> {
   }
 
   document.head.append(make('style', { textContent: STYLE }))
-  document.body.replaceChildren(make('div', { className: 'bar' }, up, again, closeAll, dots, name, branch), address, filter, problem, list, make('div', { className: 'bar' }, copy, show, where))
+  document.body.replaceChildren(make('div', { className: 'bar' }, up, again, closeAll, dots, name, branch), address, filter, setup, problem, list, make('div', { className: 'bar' }, copy, show, where))
 
   const [saved, dotfiles] = await Promise.all([orca.storage.get(place), orca.storage.get('dotfiles')]).catch(() => [null, null])
   orca.plugin.on('moved', (p) => void tree.follow(p))

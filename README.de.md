@@ -42,7 +42,7 @@ Braucht eine neue Version mehr Rechte, nennt Orca erst einen Befehl zur Freigabe
 Version weiter. Hast du das Plugin mit `orca plugin dev load` aus einem lokalen Ordner geladen, hält das Panel
 stattdessen an und folgt deinem Terminal erst wieder nach der Freigabe.
 
-Die Ordnervorschläge für `cd` aktualisierst du getrennt: `git pull` in deinem Klon, dann ein neues Terminal öffnen.
+Die verwalteten Ordnervorschläge werden beim nächsten Öffnen des Panels nach einem freigegebenen Plugin-Update aktualisiert. Manuell eingebundene Skripte musst du selbst aktualisieren.
 
 ## Das Panel bedienen
 
@@ -75,8 +75,9 @@ Ordner, deren Name mit einem Punkt beginnt, sind grau. Das Panel sucht alle paar
 
 ## Ordnervorschläge bei `cd` einschalten
 
-Ein Plugin kann nicht ins Terminal zeichnen, deshalb zeigt die Shell diese Liste selbst. Klone das Repository und
-ergänze eine Zeile in deinem Shell-Profil. Die Vorschläge gelten dann in jedem Terminal, nicht nur in Orca.
+**Ohne Git Clone:** Öffne im Shell-Compass-Panel **Shell suggestions**, prüfe den angezeigten Profilpfad und wähle **Enable in profile**. Ein neues Terminal lädt die Vorschläge. Die Skripte sind Bestandteil des freigegebenen Plugins; es gibt keinen zusätzlichen Download. Bei einem Plugin-Update wird die bestehende, unveränderte Integration beim nächsten Öffnen des Panels aktualisiert. Vor dem Entfernen des Plugins bitte die betroffenen Terminals schließen und **Remove from profile** wählen. Orcas Deinstallation entfernt externe Profileinträge nicht automatisch. Bei Konflikten werden bearbeitete Profile oder Dateien nicht überschrieben. Unterstützt werden UTF-8-Profile, keine symbolisch verlinkten Profildateien. Ein abweichendes ZDOTDIR muss Orca bekannt sein; PowerShell wird an den Standardinstallationspfaden erkannt. Die nachfolgenden manuellen Schritte sind nur eine Alternative.
+
+Die Vorschläge gelten in jedem neuen Terminal, nicht nur in Orca. Für Entwickler mit lokaler Kopie bleiben die folgenden manuellen Schritte optional. Entferne eine frühere manuelle Einbindung zuerst, um doppelte Hooks zu vermeiden.
 
 **PowerShell ab 7.2**: einmal mit deinem Pfad ausführen, dann ein neues Terminal öffnen:
 

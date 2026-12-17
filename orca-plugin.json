@@ -3,7 +3,7 @@
   "id": "shell-compass",
   "name": "Shell Compass",
   "license": "MIT",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Shows the folder of the terminal in front, its Git changes and branches, and moves along with cd. Windows and macOS.",
   "repository": "https://github.com/domehahn/Shell-Compass",
   "homepage": "https://github.com/domehahn/Shell-Compass",
