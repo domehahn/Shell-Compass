@@ -130,7 +130,7 @@ async function open(): Promise<void> {
   const list = make('div', { id: 'tree', tabIndex: 0 })
   list.setAttribute('role', 'tree')
 
-  const setupSummary = make('summary', {}, 'Shell suggestions')
+  const setupSummary = make('summary', {}, 'Shell suggestions — loading…')
   const setupRows = make('div')
   const setup = make('details', { id: 'shell-setup' }, setupSummary,
     make('p', {}, 'Optional: install cd suggestions into your user shell profile. Applies to new terminals, including outside Orca. Approved plugin updates refresh managed files when this panel opens. Remove here before uninstalling Orca’s plugin.'),
@@ -147,7 +147,7 @@ async function open(): Promise<void> {
         setupBusy = true
         renderSetup()
         try {
-          const next = await ask('shellConfigure', { shell: s.shell, enabled })
+          const next = await ask('shellConfigure', { shell: s.shell, profile: s.profile, enabled })
           shells = shells.map(item => item.shell === s.shell ? next : item)
         } catch (error) {
           shells = shells.map(item => item.shell === s.shell ? { ...item, message: String(error) } : item)
@@ -158,7 +158,7 @@ async function open(): Promise<void> {
       setupRows.append(make('p', {}, s.label + ' — ' + s.profile), make('p', {}, s.message), install, remove)
     }
   }
-  void ask('shellStatus').then(result => { shells = result.shells; renderSetup() }, error => {
+  void ask('shellStatus').then(result => { shells = result.shells; setup.open = shells.some(s => s.state !== 'on'); renderSetup() }, error => {
     setupSummary.textContent = 'Shell suggestions — setup unavailable'
     setupRows.textContent = String(error)
   })

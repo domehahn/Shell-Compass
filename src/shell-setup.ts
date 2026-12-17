@@ -149,6 +149,8 @@ export function manageShell(target: ShellTarget, action: Action, root = rootPath
       } catch { removed = false }
       return { ...target, state: 'off', message: removed ? 'Removed; open a new terminal' : 'Profile entry removed; bundle files were retained for manual inspection' }
     }
+    if (!before.digest && /(?:shell-compass\.zsh|shell-compass\.ps1)/i.test(before.text))
+      return { ...target, state: 'conflict', message: 'Possible manual integration already in this profile; remove its source line before enabling managed setup' }
     if (!before.digest && action === 'status') return { ...target, state: 'off', message: 'Not enabled' }
     if (before.digest && !verified(root, before.digest, names))
       return { ...target, state: 'conflict', message: 'Managed files missing or modified; remove the integration before enabling again' }

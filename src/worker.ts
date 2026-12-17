@@ -30,10 +30,10 @@ export default function start(orca: OrcaWorkerApi): void {
 
   // Resolve only host-selected profiles; never accept an arbitrary path from the panel.
   panels.handle('shellStatus', () => ({ shells: detectShells().map(target => manageShell(target, 'status')) }))
-  panels.handle('shellConfigure', ({ shell, enabled }) => {
+  panels.handle('shellConfigure', ({ shell, profile, enabled }) => {
     if (typeof enabled !== 'boolean') throw new Error('Invalid setup action')
     const target = detectShells().find(item => item.shell === shell)
-    if (!target) throw new Error('Shell not available on this host')
+    if (!target || target.profile !== profile) throw new Error('Shell or profile changed; reopen the panel before approving')
     return manageShell(target, enabled ? 'enable' : 'disable')
   })
 

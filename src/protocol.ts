@@ -39,7 +39,7 @@ import type { ShellKind, ShellStatus } from './shell-setup'
 declare module 'orca' {
   interface PluginRequests {
     shellStatus: { output: { shells: ShellStatus[] } }
-    shellConfigure: { input: { shell: ShellKind; enabled: boolean }; output: ShellStatus }
+    shellConfigure: { input: { shell: ShellKind; profile: string; enabled: boolean }; output: ShellStatus }
     /** Lists a folder. Given a file, lists the folder around it and names the file in `target`. */
     browse: { input: { path: string; dotfiles: boolean }; output: { listing: Listing; target: string | null } }
     /** What Git says about the rows of these folders. The first one is the root of the tree. */

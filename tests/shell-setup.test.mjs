@@ -52,3 +52,36 @@ test('edited profile and legacy encoding are preserved', () => {
     assert.deepEqual(readFileSync(profile), legacy)
   } finally { rmSync(tmp, { recursive: true, force: true }) }
 })
+
+test('modified bundle is not overwritten or deleted; profile entry can be removed', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'compass-tamper-'))
+  try {
+    const profile = join(tmp, '.zshrc')
+    const root = join(tmp, 'bundles')
+    const target = { shell: 'zsh', profile, label: 'zsh' }
+    const files = { 'shell-compass.zsh': '# one\n' }
+    assert.equal(manageShell(target, 'enable', root, files).state, 'on')
+    const digest = readFileSync(profile, 'utf8').match(/# bundle: ([a-f0-9]{64})/)[1]
+    const path = join(root, 'zsh', 'bundle-' + digest, 'shell-compass.zsh')
+    writeFileSync(path, '# locally changed\n')
+    assert.equal(manageShell(target, 'status', root, files).state, 'conflict')
+    assert.equal(manageShell(target, 'enable', root, files).state, 'conflict')
+    assert.equal(readFileSync(path, 'utf8'), '# locally changed\n')
+    assert.equal(manageShell(target, 'disable', root, files).state, 'off')
+    assert.equal(readFileSync(profile, 'utf8'), '')
+    assert.equal(readFileSync(path, 'utf8'), '# locally changed\n')
+  } finally { rmSync(tmp, { recursive: true, force: true }) }
+})
+test('manual installation is not duplicated', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'compass-manual-'))
+  try {
+    const profile = join(tmp, '.zshrc')
+    const root = join(tmp, 'bundles')
+    const target = { shell: 'zsh', profile, label: 'zsh' }
+    const original = 'source ~/manual/shell-compass.zsh\n'
+    writeFileSync(profile, original)
+    assert.equal(manageShell(target, 'enable', root).state, 'conflict')
+    assert.equal(readFileSync(profile, 'utf8'), original)
+    assert.equal(existsSync(root), false)
+  } finally { rmSync(tmp, { recursive: true, force: true }) }
+})

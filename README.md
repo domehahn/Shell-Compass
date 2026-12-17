@@ -90,6 +90,8 @@ A plugin cannot draw inside a terminal, so the shell shows this list itself. No 
 
 To remove it, close terminals using it, click **Remove from profile**, then remove the Orca plugin. Removing the plugin alone does not remove the integration. Modified profile blocks or bundles are not overwritten. If the panel reports a conflict, inspect the displayed profile and `~/.shell-compass-orca`. Existing UTF-8 profiles are supported; other encodings must be handled manually.
 
+Remove any earlier manual source line before enabling managed setup to avoid duplicate hooks. Symlinked profile files are not changed.
+
 Manual setup (optional, for developers with a local copy):
 
 **PowerShell 7.2 or newer**: run this once with your own path, then open a new terminal:
